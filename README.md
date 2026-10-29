@@ -200,7 +200,7 @@ While parsing, the program looks for these specific patterns:
 const
   codeBlockPtn = re2"^```$|^```(\w+)$|^```(\w+)\s+(.+)$|^```\s+(.+)$"
   codeBlockRefPtn = re2"(@\{(.+)\})"
-  codeBlockRefSpacesPtn = re2"(?m)^(\s*?)@\{(.+?)\}"
+  codeBlockRefSpacesPtn = re2"(?m)^([ \t]*?)@\{(.+?)\}"
 ```
 
 The two types of blocks in the markdown document live separately and cannot be nested, i.e. no code blocks in prose blocks and vice versa, no code blocks within code blocks, etc. On every line, when one of the code block patterns are found, a switch that asks "is the current block a code block?", is toggled.
@@ -213,8 +213,6 @@ if (var m: RegexMatch2; line.match(codeBlockPtn, m)):
     nextNameBuffer,
     nextLangBuffer
   )
-  # TODO: BUG a blank line in place of this line makes the
-  # below line have incorrect indentation
   @{set the name for the next block conditionally}
   @{set the language for the next block conditionally}
   contentBuffer = ""
