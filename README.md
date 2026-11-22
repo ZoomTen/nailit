@@ -135,7 +135,7 @@ let args = """
   )
 
 let blocks =
-  open($args["<source.md>"]).getBlocks()
+  ($args["<source.md>"]).getBlocks()
 
 if args["weave"].to_bool():
   @{call weave command}
@@ -172,7 +172,7 @@ type
 Basically, parsing is done on a line-by-line basis. This function takes in a file input and spits out the list of blocks resulting from that file.
 
 ```nim get blocks from source function
-proc getBlocks(f: File): seq[Block] =
+proc getBlocks(filename: string): seq[Block] =
   @{helper function to add a block}
 
   var
@@ -184,7 +184,7 @@ proc getBlocks(f: File): seq[Block] =
     nextNameBuffer = ""
     nextLangBuffer = ""
 
-  for line in lines(f):
+  for line in lines(filename):
     @{parse a line and make new blocks}
 
   return totalBlocks
@@ -284,7 +284,7 @@ Here's where I trim the spaces. The final line is what will ultimately be the va
 ```nim trim spaces on either end of the content
 var contentStripped = contentBuf
 
-if contentStripped.len == 1:
+if contentStripped.len <= 1:
   contentStripped = ""
 else:
   if contentStripped[0] == '\n':
@@ -307,7 +307,7 @@ let weaved = blocks.weave().intoHtmlTemplate(
     if args["--template"].kind == vkNone:
       ""
     else:
-      open($args["--template"]).readAll()
+      readFile($args["--template"])
   ),
   title = $args["<source.md>"], # TODO
 )
@@ -315,7 +315,7 @@ let weaved = blocks.weave().intoHtmlTemplate(
 if args["<out.html>"].kind == vkNone:
   echo weaved
 else:
-  open($args["<out.html>"], fmWrite).write(weaved)
+  writeFile($args["<out.html>"], weaved)
 quit(0)
 ```
 
@@ -400,7 +400,7 @@ On the other hand, converting code blocks aren't so trivial. At minimum the code
 let escapedCode =
   @{make the code block html-friendly}
 
-let normName = txblock.name.normalize()
+let normName = txblock.name.toHtmlId()
 
 # start writing converted code block
 generatedHtml &= (
@@ -433,7 +433,7 @@ The link-replacement is done by this helper function:
 proc nameAsLink(m: RegexMatch2, s: string): string =
   return
     "</code><code class=\"cb-reference\"><a href=\"#" &
-      s[m.group(1)].normalize() &
+      s[m.group(1)].toHtmlId() &
     "\">" &
       s[m.group(0)] &
     "</a></code><code class=\"cb-content\">"
@@ -442,7 +442,7 @@ proc nameAsLink(m: RegexMatch2, s: string): string =
 Every one of these links needs to refer to valid HTML identifiers, which, to make it consistent, I'll have to make a helper function to convert from the code block's name to a weird HTML identifier.
 
 ```nim function to normalize labels
-proc normalize(s: string): string =
+proc toHtmlId(s: string): string =
   return s
     .replace("_","")
     .replace(" ","")
@@ -491,7 +491,7 @@ The backlinks list take advantage of the whole block reference-counting thing fr
 generatedHtml &= "<footer class=\"used-by\">Used by "
 
 for i in reflist[txblock.name].keys:
-  let normI = i.normalize()
+  let normI = i.toHtmlId()
   generatedHtml &=
     "<a href=\"#" & normI & "\">" & i &
     # " &times; " & $(reflist[txblock.name][i]) &
@@ -561,7 +561,6 @@ proc tangle(blocks: seq[Block], dest: string) =
   @{helper function to replace references with content}
 
   @{fill code block mappings}
-  @{modify code block mappings with actual values}
   @{save code block to files}
 ```
 
@@ -581,13 +580,8 @@ for txblock in blocks:
     discard
 ```
 
-Then I'll go through the code block mappings again to replace the references with the actual content. Er, uh… this should probably be done recursively, but for small code stuff I think it works alright for now.
+Then I'll go through the code block mappings again to replace the references with the actual content. It's done recursively, but blocks obviously can't reference itself.
 
-```nim modify code block mappings with actual values
-for codeBlk in codeBlkMap.mvalues: # :(
-  for _ in 0 .. codeBlk.findAll(codeBlockRefSpacesPtn).len: # :(
-    codeBlk = codeBlk.replace(codeBlockRefSpacesPtn, replaceReferencesWithContent)
-```
 The references are replaced in such a way that it retains the leading spaces used for the reference in every line of the replacement. For example, if a reference `@{something}` starts with 4 spaces, the entire thing to replace it will start every line with an additional 4 spaces. I think this can help in whitespace-sensitive languages by ensuring you don't accidentally change the indentation inside of a loop or something.
 
 ```nim helper function to replace references with content
@@ -595,6 +589,7 @@ proc replaceReferencesWithContent(m: RegexMatch2, s: string): string =
   let keyName = s[m.group(1)]
 
   if codeBlkMap.hasKey keyName:
+    let expanded = codeBlkMap[keyName].replace(codeBlockRefSpacesPtn, replaceReferencesWithContent)
     # indent each line with the same amount of spaces as
     # the indentation of the references
     let initialNLAndSpaces = s[m.group(0)]
@@ -605,14 +600,15 @@ proc replaceReferencesWithContent(m: RegexMatch2, s: string): string =
       var
         paddedCodeLines = initialSpaces
         isInitialLine = true
-      for line in codeBlkMap[keyName].strip().splitLines():
+      for line in expanded.strip().splitLines():
         if isInitialLine:
           paddedCodeLines &= line & "\n"
           isInitialLine = false
         else:
-          paddedCodeLines &= initialSpaces & line & '\n'
+          paddedCodeLines &= (if line.len > 0: initialSpaces & line else: line) & '\n'
+      paddedCodeLines.setLen(paddedCodeLines.len - 1) 
       return paddedCodeLines
-    return initialNLAndSpaces & codeBlkMap[keyName]
+    return initialNLAndSpaces & expanded
 
   stderr.writeLine "WARNING: key " & keyName & " not found!"
   return ""
@@ -627,7 +623,7 @@ for key in codeBlkMap.keys:
   if key.len > 0 and key[0] == '/':
     let outFileName = [dest, key[1 ..^ 1]].join($os.DirSep)
     outFileName.parentDir.createDir()
-    outFileName.open(fmWrite).write(codeBlkMap[key])
+    writeFile(outFileName, codeBlkMap[key].replace(codeBlockRefSpacesPtn, replaceReferencesWithContent))
     stderr.writeLine "INFO: wrote to file " & outFileName.string
 ```
 
