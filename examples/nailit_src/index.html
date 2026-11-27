@@ -70,7 +70,7 @@ blocks = see what blocks NailIt sees.</code></pre><footer class="used-by">Used b
       Here's a bit of code...
     &lt;/code&gt;
     &lt;code class="cb-reference"&gt;
-      &lt;a href="#someothercode"&gt;@ {Some other code}&lt;/a&gt;
+      &lt;a href="#someothercode"&gt;@{Some other code}&lt;/a&gt;
     &lt;/code&gt;
     &lt;code class="cb-content"&gt;
       Here's another bit of code...
@@ -82,7 +82,6 @@ blocks = see what blocks NailIt sees.</code></pre><footer class="used-by">Used b
     &lt;a href="#andanother"&gt;and another&lt;/a&gt;
   &lt;/footer&gt;
 &lt;/div&gt;</code></pre></div><p>The containing <tt class="docutils literal"><span class="pre">&lt;div&gt;</span></tt> will have <tt class="docutils literal"><span class="pre">language-*</span></tt> classes if a language is specified in the corresponding code block in the literate program. Additionally, the &quot;used by&quot; footer will not be present if a code block stands alone, not referenced by any other code block. And the header would disappear when using anonymous code blocks.</p>
-<p>(yeah, I need to escape the @{code referencing} stuff… :\)</p>
 
 <h2 id="source-code">Source Code</h2><p>This README contains NailIt's entire source code! However for convenience and bootstrapping, this repo also provides the sources generated off this README. It also serves as a practical explanation on what literate programs NailIt can process.</p>
 <p>To make the compileable source code from this README, do:</p><div class="code-block language-sh"><pre><code class="cb-content">nimble run -- tangle README.md .</code></pre></div><p>To generate a literate program as HTML from this README, do:</p><div class="code-block language-sh"><pre><code class="cb-content">nimble run -- weave README.md index.html</code></pre></div><p>(The <tt class="docutils literal"><span class="pre">nimble run --</span></tt> command is used here to make it more straight-forward, but you can instead build and just use <tt class="docutils literal"><span class="pre">./nailit</span></tt> directly)</p>
@@ -94,7 +93,7 @@ blocks = see what blocks NailIt sees.</code></pre><footer class="used-by">Used b
   )
 
 let blocks =
-  open($args["&lt;source.md&gt;"]).getBlocks()
+  ($args["&lt;source.md&gt;"]).getBlocks()
 
 if args["weave"].to_bool():
   </code><code class="cb-reference"><a href="#callweavecommand">@{call weave command}</a></code><code class="cb-content">
@@ -115,7 +114,7 @@ if args["blocks"].to_bool():
       name: string
       language: string
     else:
-      discard</code></pre><footer class="used-by">Used by <a href="#types">types</a> </footer></div><h4 id="parsing-blocks-from-the-document">Parsing blocks from the document</h4><p>Basically, parsing is done on a line-by-line basis. This function takes in a file input and spits out the list of blocks resulting from that file.</p><div class="code-block language-nim" id="getblocksfromsourcefunction"><header class="block-title"><a href="#getblocksfromsourcefunction">get blocks from source function</a></header><pre><code class="cb-content">proc getBlocks(f: File): seq[Block] =
+      discard</code></pre><footer class="used-by">Used by <a href="#types">types</a> </footer></div><h4 id="parsing-blocks-from-the-document">Parsing blocks from the document</h4><p>Basically, parsing is done on a line-by-line basis. This function takes in a file input and spits out the list of blocks resulting from that file.</p><div class="code-block language-nim" id="getblocksfromsourcefunction"><header class="block-title"><a href="#getblocksfromsourcefunction">get blocks from source function</a></header><pre><code class="cb-content">proc getBlocks(filename: string): seq[Block] =
   </code><code class="cb-reference"><a href="#helperfunctiontoaddablock">@{helper function to add a block}</a></code><code class="cb-content">
 
   var
@@ -127,25 +126,27 @@ if args["blocks"].to_bool():
     nextNameBuffer = ""
     nextLangBuffer = ""
 
-  for line in lines(f):
+  for line in lines(filename):
     </code><code class="cb-reference"><a href="#parsealineandmakenewblocks">@{parse a line and make new blocks}</a></code><code class="cb-content">
+
+  if not isCodeBlock:
+    # make sure prose blocks aren't swallowed up
+    totalBlocks.addBlock(Prose, contentBuffer)
 
   return totalBlocks</code></pre><footer class="used-by">Used by <a href="#functions">functions</a> </footer></div><p>While parsing, the program looks for these specific patterns:</p>
 <ul class="simple"><li><tt class="docutils literal"><span class="pre">codeBlockPtn</span></tt> scans for the start and end of code block <em>definitions</em>, in the 4 forms described earlier in this document.</li>
-<li><tt class="docutils literal"><span class="pre">codeBlockRefPtn</span></tt> scans for code block <em>references</em>, like <tt class="docutils literal"><span class="pre">@{named block}</span></tt></li>
-<li><tt class="docutils literal"><span class="pre">codeBlockRefSpacesPtn</span></tt> is like <tt class="docutils literal"><span class="pre">codeBlockRefPtn</span></tt>, except it grabs whatever leading spaces are in it as well.</li>
+<li><tt class="docutils literal"><span class="pre">codeBlockRefPtn</span></tt> scans for code block <em>references</em>, like <tt class="docutils literal"><span class="pre">@{named block}</span></tt>. It grabs leading spaces as well.</li>
+<li><tt class="docutils literal"><span class="pre">codeBlockRefEscapePtn</span></tt> is particularly useful for trying to escape <tt class="docutils literal"><span class="pre">@{</span></tt> for demonstration purposes: you do that by <tt class="docutils literal"><span class="pre">\@{</span></tt>.</li>
 </ul><div class="code-block language-nim" id="regexpatterns"><header class="block-title"><a href="#regexpatterns">regex patterns</a></header><pre><code class="cb-content">const
   codeBlockPtn = re2"^```$|^```(\w+)$|^```(\w+)\s+(.+)$|^```\s+(.+)$"
-  codeBlockRefPtn = re2"(@\{(.+)\})"
-  codeBlockRefSpacesPtn = re2"(?m)^(\s*?)@\{(.+?)\}"</code></pre><footer class="used-by">Used by <a href="#constants">constants</a> </footer></div><p>The two types of blocks in the markdown document live separately and cannot be nested, i.e. no code blocks in prose blocks and vice versa, no code blocks within code blocks, etc. On every line, when one of the code block patterns are found, a switch that asks &quot;is the current block a code block?&quot;, is toggled.</p><div class="code-block language-nim" id="parsealineandmakenewblocks"><header class="block-title"><a href="#parsealineandmakenewblocks">parse a line and make new blocks</a></header><pre><code class="cb-content">if (var m: RegexMatch2; line.match(codeBlockPtn, m)):
+  codeBlockRefPtn = re2"(?m)^([ \t]*?)(@\{(.+?)\})"
+  codeBlockRefEscapePtn = re2"(?m)^([ \t]*?)\\(\\*@\{)"</code></pre><footer class="used-by">Used by <a href="#constants">constants</a> </footer></div><p>The two types of blocks in the markdown document live separately and cannot be nested, i.e. no code blocks in prose blocks and vice versa, no code blocks within code blocks, etc. On every line, when one of the code block patterns are found, a switch that asks &quot;is the current block a code block?&quot;, is toggled.</p><div class="code-block language-nim" id="parsealineandmakenewblocks"><header class="block-title"><a href="#parsealineandmakenewblocks">parse a line and make new blocks</a></header><pre><code class="cb-content">if (var m: RegexMatch2; line.match(codeBlockPtn, m)):
   totalBlocks.addBlock(
     (if isCodeBlock: Code else: Prose),
     contentBuffer,
     nextNameBuffer,
     nextLangBuffer
   )
-  # TODO: BUG a blank line in place of this line makes the
-  # below line have incorrect indentation
   </code><code class="cb-reference"><a href="#setthenameforthenextblockconditionally">@{set the name for the next block conditionally}</a></code><code class="cb-content">
   </code><code class="cb-reference"><a href="#setthelanguageforthenextblockconditionally">@{set the language for the next block conditionally}</a></code><code class="cb-content">
   contentBuffer = ""
@@ -184,7 +185,7 @@ else:
       language: langBuf
     )</code></pre><footer class="used-by">Used by <a href="#getblocksfromsourcefunction">get blocks from source function</a> </footer></div><h4 id="cleaning-up-block-content">Cleaning up block content</h4><p>Here's where I trim the spaces. The final line is what will ultimately be the value for <tt class="docutils literal"><span class="pre">content</span></tt>. I do like how Nim lets me do this kinda thing.</p><div class="code-block language-nim" id="trimspacesoneitherendofthecontent"><header class="block-title"><a href="#trimspacesoneitherendofthecontent">trim spaces on either end of the content</a></header><pre><code class="cb-content">var contentStripped = contentBuf
 
-if contentStripped.len == 1:
+if contentStripped.len &lt;= 1:
   contentStripped = ""
 else:
   if contentStripped[0] == '\n':
@@ -198,7 +199,7 @@ contentStripped</code></pre><footer class="used-by">Used by <a href="#helperfunc
     if args["--template"].kind == vkNone:
       ""
     else:
-      open($args["--template"]).readAll()
+      readFile($args["--template"])
   ),
   title = $args["&lt;source.md&gt;"], # TODO
 )
@@ -206,7 +207,7 @@ contentStripped</code></pre><footer class="used-by">Used by <a href="#helperfunc
 if args["&lt;out.html&gt;"].kind == vkNone:
   echo weaved
 else:
-  open($args["&lt;out.html&gt;"], fmWrite).write(weaved)
+  writeFile($args["&lt;out.html&gt;"], weaved)
 quit(0)</code></pre><footer class="used-by">Used by <a href="#mainprogram">main program</a> </footer></div><h4 id="the-weave-function">The weave function</h4><p>Here's the function that turns the list of blocks processed earlier into an HTML string.</p><div class="code-block language-nim" id="weavefunction"><header class="block-title"><a href="#weavefunction">weave function</a></header><pre><code class="cb-content">proc weave(blocks: seq[Block]): string =
   var reflist: Table[string, CountTable[string]]
   var generatedHtml = ""
@@ -232,7 +233,7 @@ quit(0)</code></pre><footer class="used-by">Used by <a href="#mainprogram">main 
   case txblock.kind
   of Code:
     for m in txblock.content.findAll(codeBlockRefPtn):
-      let keyName = txblock.content[m.captures[1]]
+      let keyName = txblock.content[m.captures[2]]
 
       # skip empty names
       if keyName.len &lt; 1: continue
@@ -253,7 +254,7 @@ generatedHtml &amp;=
   )</code></pre><footer class="used-by">Used by <a href="#weavefunction">weave function</a> </footer></div><h4 id="generating-the-code-block-html">Generating the code block HTML</h4><p>On the other hand, converting code blocks aren't so trivial. At minimum the code block needs to have escapes in order for them not to be interpreted as HTML code when I don't want it, which can lead to incorrect code displays. Then there's also the extra metadata that needs to be laid out so as to easily identify and navigate between them.</p><div class="code-block language-nim" id="convertacodeblockintohtml"><header class="block-title"><a href="#convertacodeblockintohtml">convert a code block into html</a></header><pre><code class="cb-content">let escapedCode =
   </code><code class="cb-reference"><a href="#makethecodeblockhtml-friendly">@{make the code block html-friendly}</a></code><code class="cb-content">
 
-let normName = txblock.name.normalize()
+let normName = txblock.name.toHtmlId()
 
 # start writing converted code block
 generatedHtml &amp;= (
@@ -271,13 +272,15 @@ generatedHtml &amp;= (
   .replace("&amp;", "&amp;amp;")
   .replace("&lt;", "&amp;lt;")
   .replace("&gt;", "&amp;gt;")
-  .replace(codeBlockRefPtn, nameAsLink)</code></pre><footer class="used-by">Used by <a href="#convertacodeblockintohtml">convert a code block into html</a> </footer></div><p>The link-replacement is done by this helper function:</p><div class="code-block language-nim" id="helperfunctiontotransformnamestolinks"><header class="block-title"><a href="#helperfunctiontotransformnamestolinks">helper function to transform names to links</a></header><pre><code class="cb-content">proc nameAsLink(m: RegexMatch2, s: string): string =
+  .replace(codeBlockRefPtn, nameAsLink)
+  .replace(codeBlockRefEscapePtn, "$1$2")</code></pre><footer class="used-by">Used by <a href="#convertacodeblockintohtml">convert a code block into html</a> </footer></div><p>The link-replacement is done by this helper function:</p><div class="code-block language-nim" id="helperfunctiontotransformnamestolinks"><header class="block-title"><a href="#helperfunctiontotransformnamestolinks">helper function to transform names to links</a></header><pre><code class="cb-content">proc nameAsLink(m: RegexMatch2, s: string): string =
   return
+    s[m.group(0)] &amp;
     "&lt;/code&gt;&lt;code class=\"cb-reference\"&gt;&lt;a href=\"#" &amp;
-      s[m.group(1)].normalize() &amp;
+      s[m.group(2)].toHtmlId() &amp;
     "\"&gt;" &amp;
-      s[m.group(0)] &amp;
-    "&lt;/a&gt;&lt;/code&gt;&lt;code class=\"cb-content\"&gt;"</code></pre><footer class="used-by">Used by <a href="#weavefunction">weave function</a> </footer></div><p>Every one of these links needs to refer to valid HTML identifiers, which, to make it consistent, I'll have to make a helper function to convert from the code block's name to a weird HTML identifier.</p><div class="code-block language-nim" id="functiontonormalizelabels"><header class="block-title"><a href="#functiontonormalizelabels">function to normalize labels</a></header><pre><code class="cb-content">proc normalize(s: string): string =
+      s[m.group(1)] &amp;
+    "&lt;/a&gt;&lt;/code&gt;&lt;code class=\"cb-content\"&gt;"</code></pre><footer class="used-by">Used by <a href="#weavefunction">weave function</a> </footer></div><p>Every one of these links needs to refer to valid HTML identifiers, which, to make it consistent, I'll have to make a helper function to convert from the code block's name to a weird HTML identifier.</p><div class="code-block language-nim" id="functiontonormalizelabels"><header class="block-title"><a href="#functiontonormalizelabels">function to normalize labels</a></header><pre><code class="cb-content">proc toHtmlId(s: string): string =
   return s
     .replace("_","")
     .replace(" ","")
@@ -302,7 +305,7 @@ else:
   "&lt;/code&gt;&lt;/pre&gt;"</code></pre><footer class="used-by">Used by <a href="#codeblockhtmlstart">code block html start</a> </footer></div><div class="code-block language-nim" id="codeblockhtmlend"><header class="block-title"><a href="#codeblockhtmlend">code block html end</a></header><pre><code class="cb-content">"&lt;/div&gt;"</code></pre><footer class="used-by">Used by <a href="#convertacodeblockintohtml">convert a code block into html</a> </footer></div><p>The backlinks list take advantage of the whole block reference-counting thing from earlier. It can help navigate back and forth between sections of code, answering the question of &quot;Hmm, where is <em>this</em> used?&quot;</p><div class="code-block language-nim" id="generatebacklinkslistforhtmlcodeblock"><header class="block-title"><a href="#generatebacklinkslistforhtmlcodeblock">generate backlinks list for html code block</a></header><pre><code class="cb-content">generatedHtml &amp;= "&lt;footer class=\"used-by\"&gt;Used by "
 
 for i in reflist[txblock.name].keys:
-  let normI = i.normalize()
+  let normI = i.toHtmlId()
   generatedHtml &amp;=
     "&lt;a href=\"#" &amp; normI &amp; "\"&gt;" &amp; i &amp;
     # " &amp;times; " &amp; $(reflist[txblock.name][i]) &amp;
@@ -341,7 +344,6 @@ quit(0)</code></pre><footer class="used-by">Used by <a href="#mainprogram">main 
   </code><code class="cb-reference"><a href="#helperfunctiontoreplacereferenceswithcontent">@{helper function to replace references with content}</a></code><code class="cb-content">
 
   </code><code class="cb-reference"><a href="#fillcodeblockmappings">@{fill code block mappings}</a></code><code class="cb-content">
-  </code><code class="cb-reference"><a href="#modifycodeblockmappingswithactualvalues">@{modify code block mappings with actual values}</a></code><code class="cb-content">
   </code><code class="cb-reference"><a href="#savecodeblocktofiles">@{save code block to files}</a></code><code class="cb-content"></code></pre><footer class="used-by">Used by <a href="#functions">functions</a> </footer></div><h4 id="replacing-code-block-references">Replacing code block references</h4><p>First I'll want to go through every code block in document order and populate the code block mappings with the contents of their respective code blocks verbatim. There's no &quot;append&quot; feature, but there is a &quot;replace&quot; &quot;feature&quot; (no special syntax required), which will warn you when you're replacing a block.</p><div class="code-block language-nim" id="fillcodeblockmappings"><header class="block-title"><a href="#fillcodeblockmappings">fill code block mappings</a></header><pre><code class="cb-content">for txblock in blocks:
   case txblock.kind
   of Code:
@@ -350,12 +352,12 @@ quit(0)</code></pre><footer class="used-by">Used by <a href="#mainprogram">main 
       stderr.writeLine "WARNING: replacing code block " &amp; txblock.name
     codeBlkMap[txblock.name] = txblock.content
   of Prose:
-    discard</code></pre><footer class="used-by">Used by <a href="#tanglefunction">tangle function</a> </footer></div><p>Then I'll go through the code block mappings again to replace the references with the actual content. Er, uh… this should probably be done recursively, but for small code stuff I think it works alright for now.</p><div class="code-block language-nim" id="modifycodeblockmappingswithactualvalues"><header class="block-title"><a href="#modifycodeblockmappingswithactualvalues">modify code block mappings with actual values</a></header><pre><code class="cb-content">for codeBlk in codeBlkMap.mvalues: # :(
-  for _ in 0 .. codeBlk.findAll(codeBlockRefSpacesPtn).len: # :(
-    codeBlk = codeBlk.replace(codeBlockRefSpacesPtn, replaceReferencesWithContent)</code></pre><footer class="used-by">Used by <a href="#tanglefunction">tangle function</a> </footer></div><p>The references are replaced in such a way that it retains the leading spaces used for the reference in every line of the replacement. For example, if a reference <tt class="docutils literal"><span class="pre">@{something}</span></tt> starts with 4 spaces, the entire thing to replace it will start every line with an additional 4 spaces. I think this can help in whitespace-sensitive languages by ensuring you don't accidentally change the indentation inside of a loop or something.</p><div class="code-block language-nim" id="helperfunctiontoreplacereferenceswithcontent"><header class="block-title"><a href="#helperfunctiontoreplacereferenceswithcontent">helper function to replace references with content</a></header><pre><code class="cb-content">proc replaceReferencesWithContent(m: RegexMatch2, s: string): string =
-  let keyName = s[m.group(1)]
+    discard</code></pre><footer class="used-by">Used by <a href="#tanglefunction">tangle function</a> </footer></div><p>Then I'll go through the code block mappings again to replace the references with the actual content. It's done recursively, but blocks obviously can't reference itself.</p>
+<p>The references are replaced in such a way that it retains the leading spaces used for the reference in every line of the replacement. For example, if a reference <tt class="docutils literal"><span class="pre">@{something}</span></tt> starts with 4 spaces, the entire thing to replace it will start every line with an additional 4 spaces. I think this can help in whitespace-sensitive languages by ensuring you don't accidentally change the indentation inside of a loop or something.</p><div class="code-block language-nim" id="helperfunctiontoreplacereferenceswithcontent"><header class="block-title"><a href="#helperfunctiontoreplacereferenceswithcontent">helper function to replace references with content</a></header><pre><code class="cb-content">proc replaceReferencesWithContent(m: RegexMatch2, s: string): string =
+  let keyName = s[m.group(2)]
 
   if codeBlkMap.hasKey keyName:
+    let expanded = codeBlkMap[keyName].replace(codeBlockRefPtn, replaceReferencesWithContent)
     # indent each line with the same amount of spaces as
     # the indentation of the references
     let initialNLAndSpaces = s[m.group(0)]
@@ -366,21 +368,24 @@ quit(0)</code></pre><footer class="used-by">Used by <a href="#mainprogram">main 
       var
         paddedCodeLines = initialSpaces
         isInitialLine = true
-      for line in codeBlkMap[keyName].strip().splitLines():
+      for line in expanded.strip().splitLines():
         if isInitialLine:
           paddedCodeLines &amp;= line &amp; "\n"
           isInitialLine = false
         else:
-          paddedCodeLines &amp;= initialSpaces &amp; line &amp; '\n'
+          paddedCodeLines &amp;= (if line.len &gt; 0: initialSpaces &amp; line else: line) &amp; '\n'
+      paddedCodeLines.setLen(paddedCodeLines.len - 1) 
       return paddedCodeLines
-    return initialNLAndSpaces &amp; codeBlkMap[keyName]
+    return initialNLAndSpaces &amp; expanded
 
   stderr.writeLine "WARNING: key " &amp; keyName &amp; " not found!"
   return ""</code></pre><footer class="used-by">Used by <a href="#tanglefunction">tangle function</a> </footer></div><h4 id="saving-to-files">Saving to files</h4><p>NailIt will only save to files code blocks which start with a <tt class="docutils literal"><span class="pre">/</span></tt>. The <tt class="docutils literal"><span class="pre">/</span></tt> here means &quot;your current working directory or your specified user directory.&quot;</p><div class="code-block language-nim" id="savecodeblocktofiles"><header class="block-title"><a href="#savecodeblocktofiles">save code block to files</a></header><pre><code class="cb-content">for key in codeBlkMap.keys:
   if key.len &gt; 0 and key[0] == '/':
     let outFileName = [dest, key[1 ..^ 1]].join($os.DirSep)
     outFileName.parentDir.createDir()
-    outFileName.open(fmWrite).write(codeBlkMap[key])
+    writeFile(outFileName, codeBlkMap[key]
+      .replace(codeBlockRefPtn, replaceReferencesWithContent)
+      .replace(codeBlockRefEscapePtn, "$1$2"))
     stderr.writeLine "INFO: wrote to file " &amp; outFileName.string</code></pre><footer class="used-by">Used by <a href="#tanglefunction">tangle function</a> </footer></div><h3 id="view-blocks">View Blocks</h3><p>This <tt class="docutils literal"><span class="pre">blocks</span></tt> command is really just a debugging tool. It answers the question of &quot;What does NailIt actually see when I give it my literate program?&quot;</p><div class="code-block language-nim" id="callblockscommand"><header class="block-title"><a href="#callblockscommand">call blocks command</a></header><pre><code class="cb-content">blocks.displayBlocks()</code></pre><footer class="used-by">Used by <a href="#mainprogram">main program</a> </footer></div><div class="code-block language-nim" id="blocksfunction"><header class="block-title"><a href="#blocksfunction">blocks function</a></header><pre><code class="cb-content">proc displayBlocks(blocks: seq[Block]) =
   var num = 1
   for b in blocks:
