@@ -197,14 +197,12 @@ proc getBlocks(filename: string): seq[Block] =
 While parsing, the program looks for these specific patterns:
 
 * `codeBlockPtn` scans for the start and end of code block *definitions*, in the 4 forms described earlier in this document.
-* `codeBlockRefPtn` scans for code block *references*, like `@{named block}`
-* `codeBlockRefSpacesPtn` is like `codeBlockRefPtn`, except it grabs whatever leading spaces are in it as well.
+* `codeBlockRefPtn` scans for code block *references*, like `@{named block}`. It grabs leading spaces as well.
 
 ```nim regex patterns
 const
   codeBlockPtn = re2"^```$|^```(\w+)$|^```(\w+)\s+(.+)$|^```\s+(.+)$"
-  codeBlockRefPtn = re2"(@\{(.+)\})"
-  codeBlockRefSpacesPtn = re2"(?m)^([ \t]*?)@\{(.+?)\}"
+  codeBlockRefPtn = re2"(?m)^([ \t]*?)(@\{(.+?)\})"
 ```
 
 The two types of blocks in the markdown document live separately and cannot be nested, i.e. no code blocks in prose blocks and vice versa, no code blocks within code blocks, etc. On every line, when one of the code block patterns are found, a switch that asks "is the current block a code block?", is toggled.
@@ -367,7 +365,7 @@ for txblock in blocks:
   case txblock.kind
   of Code:
     for m in txblock.content.findAll(codeBlockRefPtn):
-      let keyName = txblock.content[m.captures[1]]
+      let keyName = txblock.content[m.captures[2]]
 
       # skip empty names
       if keyName.len < 1: continue
@@ -436,10 +434,11 @@ The link-replacement is done by this helper function:
 ```nim helper function to transform names to links
 proc nameAsLink(m: RegexMatch2, s: string): string =
   return
+    s[m.group(0)] &
     "</code><code class=\"cb-reference\"><a href=\"#" &
-      s[m.group(1)].toHtmlId() &
+      s[m.group(2)].toHtmlId() &
     "\">" &
-      s[m.group(0)] &
+      s[m.group(1)] &
     "</a></code><code class=\"cb-content\">"
 ```
 
@@ -590,10 +589,10 @@ The references are replaced in such a way that it retains the leading spaces use
 
 ```nim helper function to replace references with content
 proc replaceReferencesWithContent(m: RegexMatch2, s: string): string =
-  let keyName = s[m.group(1)]
+  let keyName = s[m.group(2)]
 
   if codeBlkMap.hasKey keyName:
-    let expanded = codeBlkMap[keyName].replace(codeBlockRefSpacesPtn, replaceReferencesWithContent)
+    let expanded = codeBlkMap[keyName].replace(codeBlockRefPtn, replaceReferencesWithContent)
     # indent each line with the same amount of spaces as
     # the indentation of the references
     let initialNLAndSpaces = s[m.group(0)]
@@ -627,7 +626,7 @@ for key in codeBlkMap.keys:
   if key.len > 0 and key[0] == '/':
     let outFileName = [dest, key[1 ..^ 1]].join($os.DirSep)
     outFileName.parentDir.createDir()
-    writeFile(outFileName, codeBlkMap[key].replace(codeBlockRefSpacesPtn, replaceReferencesWithContent))
+    writeFile(outFileName, codeBlkMap[key].replace(codeBlockRefPtn, replaceReferencesWithContent))
     stderr.writeLine "INFO: wrote to file " & outFileName.string
 ```
 

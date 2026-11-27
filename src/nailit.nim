@@ -17,8 +17,7 @@ type
       discard
 const
   codeBlockPtn = re2"^```$|^```(\w+)$|^```(\w+)\s+(.+)$|^```\s+(.+)$"
-  codeBlockRefPtn = re2"(@\{(.+)\})"
-  codeBlockRefSpacesPtn = re2"(?m)^([ \t]*?)@\{(.+?)\}"
+  codeBlockRefPtn = re2"(?m)^([ \t]*?)(@\{(.+?)\})"
 proc toHtmlId(s: string): string =
   return s
     .replace("_","")
@@ -94,6 +93,10 @@ proc getBlocks(filename: string): seq[Block] =
     else:
       contentBuffer &= line & "\n"
 
+  if not isCodeBlock:
+    # make sure prose blocks aren't swallowed up
+    totalBlocks.addBlock(Prose, contentBuffer)
+
   return totalBlocks
 
 proc weave(blocks: seq[Block]): string =
@@ -111,7 +114,7 @@ proc weave(blocks: seq[Block]): string =
     case txblock.kind
     of Code:
       for m in txblock.content.findAll(codeBlockRefPtn):
-        let keyName = txblock.content[m.captures[1]]
+        let keyName = txblock.content[m.captures[2]]
 
         # skip empty names
         if keyName.len < 1: continue
@@ -124,10 +127,11 @@ proc weave(blocks: seq[Block]): string =
       discard
   proc nameAsLink(m: RegexMatch2, s: string): string =
     return
+      s[m.group(0)] &
       "</code><code class=\"cb-reference\"><a href=\"#" &
-        s[m.group(1)].toHtmlId() &
+        s[m.group(2)].toHtmlId() &
       "\">" &
-        s[m.group(0)] &
+        s[m.group(1)] &
       "</a></code><code class=\"cb-content\">"
 
   # turn each block to stuff
@@ -198,10 +202,10 @@ proc tangle(blocks: seq[Block], dest: string) =
   var codeBlkMap: Table[string, string]
 
   proc replaceReferencesWithContent(m: RegexMatch2, s: string): string =
-    let keyName = s[m.group(1)]
+    let keyName = s[m.group(2)]
 
     if codeBlkMap.hasKey keyName:
-      let expanded = codeBlkMap[keyName].replace(codeBlockRefSpacesPtn, replaceReferencesWithContent)
+      let expanded = codeBlkMap[keyName].replace(codeBlockRefPtn, replaceReferencesWithContent)
       # indent each line with the same amount of spaces as
       # the indentation of the references
       let initialNLAndSpaces = s[m.group(0)]
@@ -218,7 +222,7 @@ proc tangle(blocks: seq[Block], dest: string) =
             isInitialLine = false
           else:
             paddedCodeLines &= (if line.len > 0: initialSpaces & line else: line) & '\n'
-        paddedCodeLines.setLen(paddedCodeLines.len - 1)
+        paddedCodeLines.setLen(paddedCodeLines.len - 1) 
         return paddedCodeLines
       return initialNLAndSpaces & expanded
 
@@ -238,7 +242,7 @@ proc tangle(blocks: seq[Block], dest: string) =
     if key.len > 0 and key[0] == '/':
       let outFileName = [dest, key[1 ..^ 1]].join($os.DirSep)
       outFileName.parentDir.createDir()
-      writeFile(outFileName, codeBlkMap[key].replace(codeBlockRefSpacesPtn, replaceReferencesWithContent))
+      writeFile(outFileName, codeBlkMap[key].replace(codeBlockRefPtn, replaceReferencesWithContent))
       stderr.writeLine "INFO: wrote to file " & outFileName.string
 
 proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string = ""): string =
