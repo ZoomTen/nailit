@@ -18,6 +18,7 @@ type
 const
   codeBlockPtn = re2"^```$|^```(\w+)$|^```(\w+)\s+(.+)$|^```\s+(.+)$"
   codeBlockRefPtn = re2"(?m)^([ \t]*?)(@\{(.+?)\})"
+  codeBlockRefEscapePtn = re2"(?m)^([ \t]*?)\\(\\*@\{)"
 proc toHtmlId(s: string): string =
   return s
     .replace("_","")
@@ -144,6 +145,7 @@ proc weave(blocks: seq[Block]): string =
           .replace("<", "&lt;")
           .replace(">", "&gt;")
           .replace(codeBlockRefPtn, nameAsLink)
+          .replace(codeBlockRefEscapePtn, "$1$2")
 
       let normName = txblock.name.toHtmlId()
 
@@ -242,7 +244,9 @@ proc tangle(blocks: seq[Block], dest: string) =
     if key.len > 0 and key[0] == '/':
       let outFileName = [dest, key[1 ..^ 1]].join($os.DirSep)
       outFileName.parentDir.createDir()
-      writeFile(outFileName, codeBlkMap[key].replace(codeBlockRefPtn, replaceReferencesWithContent))
+      writeFile(outFileName, codeBlkMap[key]
+        .replace(codeBlockRefPtn, replaceReferencesWithContent)
+        .replace(codeBlockRefEscapePtn, "$1$2"))
       stderr.writeLine "INFO: wrote to file " & outFileName.string
 
 proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string = ""): string =

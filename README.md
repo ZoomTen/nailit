@@ -87,7 +87,7 @@ The body of the weaved output consists of HTML prose (not wrapped in anything…
       Here's a bit of code...
     </code>
     <code class="cb-reference">
-      <a href="#someothercode">@ {Some other code}</a>
+      <a href="#someothercode">@{Some other code}</a>
     </code>
     <code class="cb-content">
       Here's another bit of code...
@@ -102,8 +102,6 @@ The body of the weaved output consists of HTML prose (not wrapped in anything…
 ```
 
 The containing `<div>` will have `language-*` classes if a language is specified in the corresponding code block in the literate program. Additionally, the "used by" footer will not be present if a code block stands alone, not referenced by any other code block. And the header would disappear when using anonymous code blocks.
-
-(yeah, I need to escape the @{code referencing} stuff… :\\)
 
 ## Source Code
 
@@ -198,11 +196,13 @@ While parsing, the program looks for these specific patterns:
 
 * `codeBlockPtn` scans for the start and end of code block *definitions*, in the 4 forms described earlier in this document.
 * `codeBlockRefPtn` scans for code block *references*, like `@{named block}`. It grabs leading spaces as well.
+* `codeBlockRefEscapePtn` is particularly useful for trying to escape `@{` for demonstration purposes: you do that by `\@{`.
 
 ```nim regex patterns
 const
   codeBlockPtn = re2"^```$|^```(\w+)$|^```(\w+)\s+(.+)$|^```\s+(.+)$"
   codeBlockRefPtn = re2"(?m)^([ \t]*?)(@\{(.+?)\})"
+  codeBlockRefEscapePtn = re2"(?m)^([ \t]*?)\\(\\*@\{)"
 ```
 
 The two types of blocks in the markdown document live separately and cannot be nested, i.e. no code blocks in prose blocks and vice versa, no code blocks within code blocks, etc. On every line, when one of the code block patterns are found, a switch that asks "is the current block a code block?", is toggled.
@@ -427,6 +427,7 @@ txblock.content
   .replace("<", "&lt;")
   .replace(">", "&gt;")
   .replace(codeBlockRefPtn, nameAsLink)
+  .replace(codeBlockRefEscapePtn, "$1$2")
 ```
 
 The link-replacement is done by this helper function:
@@ -626,7 +627,9 @@ for key in codeBlkMap.keys:
   if key.len > 0 and key[0] == '/':
     let outFileName = [dest, key[1 ..^ 1]].join($os.DirSep)
     outFileName.parentDir.createDir()
-    writeFile(outFileName, codeBlkMap[key].replace(codeBlockRefPtn, replaceReferencesWithContent))
+    writeFile(outFileName, codeBlkMap[key]
+      .replace(codeBlockRefPtn, replaceReferencesWithContent)
+      .replace(codeBlockRefEscapePtn, "$1$2"))
     stderr.writeLine "INFO: wrote to file " & outFileName.string
 ```
 
