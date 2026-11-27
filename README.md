@@ -187,6 +187,10 @@ proc getBlocks(filename: string): seq[Block] =
   for line in lines(filename):
     @{parse a line and make new blocks}
 
+  if not isCodeBlock:
+    # make sure prose blocks aren't swallowed up
+    totalBlocks.addBlock(Prose, contentBuffer)
+
   return totalBlocks
 ```
 
