@@ -205,6 +205,15 @@ const
   codeBlockRefEscapePtn = re2"(?m)^([ \t]*?)\\(\\*@\{)"
 ```
 
+These ones are different—they apply to the HTML, not the markdown source. Since the [table of contents](#preparingthehtmloutput) are processed over the *weaved* output, it grabs the headings of every element that had been processed in order to turn them into list items.
+
+```nim html regex patterns
+const
+  tocEntryPtn = re2"""<h([1-6]) id="([^"]*)">(.*?)</h[1-6]>"""
+  codeBlockEntryPtn = re2"""<header class="block-title"><a href="#(.*?)">(.*?)</a></header>"""
+  linkTagPtn = re2"</?a\b[^>]*>"
+```
+
 The two types of blocks in the markdown document live separately and cannot be nested, i.e. no code blocks in prose blocks and vice versa, no code blocks within code blocks, etc. On every line, when one of the code block patterns are found, a switch that asks "is the current block a code block?", is toggled.
 
 ```nim parse a line and make new blocks
@@ -503,6 +512,52 @@ for i in reflist[txblock.name].keys:
 generatedHtml &= "</footer>"
 ```
 
+#### Generating the table of contents
+
+The table of contents lists only the Markdown headers.
+
+```nim table of contents function
+proc toToc(weaved: string): string =
+  var
+    levels: seq[int] = @[]
+    curLevel = 0
+  for m in weaved.findAll(tocEntryPtn):
+    let level = parseInt(weaved[m.group(0)])
+    @{start a new list level, or end one}
+    @{append the current item}
+  @{close out the list}
+```
+
+A bit circuitous, but this handles the case where a nested list has to be
+started (e.g. the heading level is greater than the current one) or
+we're just starting out the TOC.
+
+```nim start a new list level, or end one
+if levels.len == 0 or level > levels[^1]:
+  result &= "<ol" & (if levels.len == 0: " class=\"toc\" " else: "") & ">"
+  levels.add level
+else:
+  while levels.len > 1 and levels[^2] >= level:
+    result &= "</li></ol>"
+    levels.setLen(levels.len - 1)
+  result &= "</li>"
+  levels[^1] = level
+```
+
+```nim append the current item
+result &=
+  "<li><a href=\"#" &
+  weaved[m.group(1)] & "\">" &
+  weaved[m.group(2)].replace(linkTagPtn, "") &
+  "</a>"
+```
+
+And we have to close everything out all at once.
+
+```nim close out the list
+result &= "</li></ol>".repeat(levels.len)
+```
+
 #### Preparing the HTML output
 
 What I have so far is the raw HTML of every block, now I just have to wrap it into a useable HTML document. And for this I'll want a template approach. The template must have both `<!-- TITLE -->` and `<!-- BODY -->` for it to be useable. If a template is not provided, it will just fall back onto a minimal, default one.
@@ -518,9 +573,13 @@ proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string 
 
   # <!-- TITLE --> is replaced with the source file name.
   # <!-- BODY --> is replaced with the body of the document.
+  # <!-- TOC --> is replaced with the table of contents.
   # The spellings need to exact.
 
-  return temp.replace("<!-- TITLE -->", title).replace("<!-- BODY -->", weaved)
+  return temp
+    .replace("<!-- TITLE -->", title)
+    .replace("<!-- TOC -->", weaved.toToc())
+    .replace("<!-- BODY -->", weaved)
 ```
 
 This is the default HTML template, you can find it in the source under `src/default.html`. For styling, it assumes a `css/screen.css` and `css/print.css` to be available from the point of view of the rendered HTML file.
@@ -690,6 +749,8 @@ import docopt
 
 ```nim constants
 @{regex patterns}
+
+@{html regex patterns}
 ```
 
 ```nim functions
@@ -702,6 +763,8 @@ import docopt
 @{weave function}
 
 @{tangle function}
+
+@{table of contents function}
 
 @{insert weaved into html template}
 

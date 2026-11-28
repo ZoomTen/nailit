@@ -19,6 +19,11 @@ const
   codeBlockPtn = re2"^```$|^```(\w+)$|^```(\w+)\s+(.+)$|^```\s+(.+)$"
   codeBlockRefPtn = re2"(?m)^([ \t]*?)(@\{(.+?)\})"
   codeBlockRefEscapePtn = re2"(?m)^([ \t]*?)\\(\\*@\{)"
+
+const
+  tocEntryPtn = re2"""<h([1-6]) id="([^"]*)">(.*?)</h[1-6]>"""
+  codeBlockEntryPtn = re2"""<header class="block-title"><a href="#(.*?)">(.*?)</a></header>"""
+  linkTagPtn = re2"</?a\b[^>]*>"
 proc toHtmlId(s: string): string =
   return s
     .replace("_","")
@@ -249,6 +254,28 @@ proc tangle(blocks: seq[Block], dest: string) =
         .replace(codeBlockRefEscapePtn, "$1$2"))
       stderr.writeLine "INFO: wrote to file " & outFileName.string
 
+proc toToc(weaved: string): string =
+  var
+    levels: seq[int] = @[]
+    curLevel = 0
+  for m in weaved.findAll(tocEntryPtn):
+    let level = parseInt(weaved[m.group(0)])
+    if levels.len == 0 or level > levels[^1]:
+      result &= "<ol" & (if levels.len == 0: " class=\"toc\" " else: "") & ">"
+      levels.add level
+    else:
+      while levels.len > 1 and levels[^2] >= level:
+        result &= "</li></ol>"
+        levels.setLen(levels.len - 1)
+      result &= "</li>"
+      levels[^1] = level
+    result &=
+      "<li><a href=\"#" &
+      weaved[m.group(1)] & "\">" &
+      weaved[m.group(2)].replace(linkTagPtn, "") &
+      "</a>"
+  result &= "</li></ol>".repeat(levels.len)
+
 proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string = ""): string =
   const defaultTemp = staticRead("default.html")
 
@@ -259,9 +286,13 @@ proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string 
 
   # <!-- TITLE --> is replaced with the source file name.
   # <!-- BODY --> is replaced with the body of the document.
+  # <!-- TOC --> is replaced with the table of contents.
   # The spellings need to exact.
 
-  return temp.replace("<!-- TITLE -->", title).replace("<!-- BODY -->", weaved)
+  return temp
+    .replace("<!-- TITLE -->", title)
+    .replace("<!-- TOC -->", weaved.toToc())
+    .replace("<!-- BODY -->", weaved)
 
 proc displayBlocks(blocks: seq[Block]) =
   var num = 1
