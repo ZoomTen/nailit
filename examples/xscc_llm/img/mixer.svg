@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="270" viewBox="0 0 760 270"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2430"/></marker></defs><rect x="10.0" y="40.0" width="126.0" height="50.0" rx="6" fill="#e6edf7" stroke="#1d2430" stroke-width="1.2"/>
+<text x="73.0" y="61.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">wave</text>
+<text x="73.0" y="77.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">held 32 steps</text>
+<rect x="162.0" y="40.0" width="126.0" height="50.0" rx="6" fill="#e6edf7" stroke="#1d2430" stroke-width="1.2"/>
+<text x="225.0" y="61.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">box filter</text>
+<text x="225.0" y="77.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">one sample</text>
+<polyline points="136.00,65.00 160.00,65.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="314.0" y="40.0" width="126.0" height="50.0" rx="6" fill="#e6edf7" stroke="#1d2430" stroke-width="1.2"/>
+<text x="377.0" y="61.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">volume</text>
+<text x="377.0" y="77.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">× (vol&gt;&gt;16) &gt;&gt;7</text>
+<polyline points="288.00,65.00 312.00,65.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="466.0" y="40.0" width="126.0" height="50.0" rx="6" fill="#e6edf7" stroke="#1d2430" stroke-width="1.2"/>
+<text x="529.0" y="61.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">expression</text>
+<text x="529.0" y="77.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">× expr &gt;&gt;7</text>
+<polyline points="440.00,65.00 464.00,65.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="618.0" y="40.0" width="126.0" height="50.0" rx="6" fill="#e6edf7" stroke="#1d2430" stroke-width="1.2"/>
+<text x="681.0" y="61.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">envelope</text>
+<text x="681.0" y="77.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">× (level&gt;&gt;13) &gt;&gt;16</text>
+<polyline points="592.00,65.00 616.00,65.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="10.0" y="24.0" font-family="sans-serif" font-size="12" text-anchor="start" fill="#1d2430" font-weight="bold">for each live voice, from voice 63 down to voice 0</text>
+<polyline points="681.00,90.00 681.00,125.00 73.00,125.00 73.00,158.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="10.0" y="160.0" width="126.0" height="50.0" rx="6" fill="#e6edf7" stroke="#1d2430" stroke-width="1.2"/>
+<text x="73.0" y="181.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">pan</text>
+<text x="73.0" y="197.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">× pan_l, pan_r &gt;&gt;7</text>
+<rect x="162.0" y="160.0" width="126.0" height="50.0" rx="6" fill="#e6edf7" stroke="#1d2430" stroke-width="1.2"/>
+<text x="225.0" y="181.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">sum</text>
+<text x="225.0" y="197.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">all voices</text>
+<polyline points="136.00,185.00 160.00,185.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="314.0" y="160.0" width="126.0" height="50.0" rx="6" fill="none" stroke="#1d2430" stroke-width="1.2"/>
+<text x="377.0" y="181.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">master, mono</text>
+<text x="377.0" y="197.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">× 127 &gt;&gt;8</text>
+<polyline points="288.00,185.00 312.00,185.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="466.0" y="160.0" width="126.0" height="50.0" rx="6" fill="none" stroke="#1d2430" stroke-width="1.2"/>
+<text x="529.0" y="189.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">× 0.85</text>
+<polyline points="440.00,185.00 464.00,185.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="618.0" y="160.0" width="126.0" height="50.0" rx="6" fill="none" stroke="#1d2430" stroke-width="1.2"/>
+<text x="681.0" y="181.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">clip</text>
+<text x="681.0" y="197.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">±32767</text>
+<polyline points="592.00,185.00 616.00,185.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="380.0" y="245.0" font-family="sans-serif" font-size="12" text-anchor="middle" fill="#1d2430" font-weight="normal">Integer arithmetic up to the 0.85 gain; f64 for the gain.</text></svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="305" viewBox="0 0 760 305"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2430"/></marker></defs><rect x="10.0" y="30.0" width="130.0" height="50.0" rx="6" fill="none" stroke="#1d2430" stroke-width="1.2"/>
+<text x="75.0" y="51.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">.mid file</text>
+<text x="75.0" y="67.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">bytes</text>
+<rect x="185.0" y="30.0" width="130.0" height="50.0" rx="6" fill="#e6edf7" stroke="#1d2430" stroke-width="1.2"/>
+<text x="250.0" y="51.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">smf::parse</text>
+<text x="250.0" y="67.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">smf.rs</text>
+<rect x="185.0" y="120.0" width="130.0" height="50.0" rx="6" fill="none" stroke="#1d2430" stroke-width="1.2"/>
+<text x="250.0" y="141.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">Song</text>
+<text x="250.0" y="157.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">timed messages</text>
+<rect x="380.0" y="120.0" width="130.0" height="50.0" rx="6" fill="#e6edf7" stroke="#1d2430" stroke-width="1.2"/>
+<text x="445.0" y="141.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">Player</text>
+<text x="445.0" y="157.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">smf.rs</text>
+<rect x="590.0" y="120.0" width="150.0" height="50.0" rx="6" fill="#e6edf7" stroke="#1d2430" stroke-width="1.2"/>
+<text x="665.0" y="141.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">Synth</text>
+<text x="665.0" y="157.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">lib.rs, data.rs</text>
+<polyline points="140.00,55.00 183.00,55.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<polyline points="250.00,80.00 250.00,118.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<polyline points="315.00,145.00 378.00,145.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<polyline points="510.00,137.00 588.00,137.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="549.0" y="129.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">messages</text>
+<polyline points="588.00,155.00 512.00,155.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="549.0" y="169.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">samples</text>
+<rect x="590.0" y="245.0" width="150.0" height="50.0" rx="6" fill="none" stroke="#1d2430" stroke-width="1.2"/>
+<text x="665.0" y="266.5" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#1d2430" font-weight="bold">WAV file</text>
+<text x="665.0" y="282.5" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">render_song + wav_bytes</text>
+<polyline points="665.00,170.00 665.00,243.00" fill="none" stroke="#1d2430" stroke-width="1.4" marker-end="url(#a)"/>
+
+</svg>

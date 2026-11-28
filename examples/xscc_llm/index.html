@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>XSCC</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/screen.css">
+    <script>
+      // before the first paint, so a stored theme does not flash
+      try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <button type="button" id="theme-toggle">Light / dark</button>
+      <nav aria-labelledby="toc-title">
+        <p class="nav-title" id="toc-title">Contents</p>
+        <ol class="toc" ><li><a href="#xscc">XSCC</a><ol><li><a href="#from-a-file-to-a-wav-file">From a file to a WAV file</a></li><li><a href="#build-and-run">Build and run</a></li><li><a href="#the-entry-point">The entry point</a><ol><li><a href="#two-ways-to-start">Two ways to start</a></li><li><a href="#options-with-a-value">Options with a value</a></li><li><a href="#rendering-from-the-command-line">Rendering from the command line</a></li></ol></li><li><a href="#reading-a-midi-file">Reading a MIDI file</a><ol><li><a href="#the-song-model">The song model</a></li><li><a href="#numbers-in-the-file">Numbers in the file</a></li><li><a href="#the-parser">The parser</a></li></ol></li><li><a href="#playing-a-song">Playing a song</a><ol><li><a href="#one-message">One message</a></li><li><a href="#the-player">The player</a></li><li><a href="#sequencer-timing">Sequencer timing</a></li><li><a href="#filling-a-buffer">Filling a buffer</a></li><li><a href="#rendering-a-whole-song">Rendering a whole song</a></li></ol></li><li><a href="#the-synthesizer">The synthesizer</a><ol><li><a href="#the-constants">The constants</a></li><li><a href="#a-voice">A voice</a></li><li><a href="#a-channel">A channel</a></li><li><a href="#the-state-of-the-synthesizer">The state of the synthesizer</a></li></ol></li><li><a href="#midi-messages">MIDI messages</a><ol><li><a href="#short-messages">Short messages</a></li><li><a href="#controllers">Controllers</a></li><li><a href="#scc-mode">SCC mode</a></li></ol></li><li><a href="#starting-and-stopping-notes">Starting and stopping notes</a><ol><li><a href="#the-start-delay">The start delay</a></li><li><a href="#finding-a-voice">Finding a voice</a></li><li><a href="#note-on">Note on</a></li><li><a href="#the-envelope">The envelope</a></li><li><a href="#drum-voices">Drum voices</a></li><li><a href="#note-off">Note off</a></li></ol></li><li><a href="#pitch">Pitch</a><ol><li><a href="#the-key-table">The key table</a></li><li><a href="#cents">Cents</a></li><li><a href="#auto-detune">Auto detune</a></li></ol></li><li><a href="#making-samples">Making samples</a><ol><li><a href="#the-mixer">The mixer</a></li><li><a href="#rendering-blocks">Rendering blocks</a></li><li><a href="#the-oscillator">The oscillator</a></li><li><a href="#noise">Noise</a></li><li><a href="#the-volume-curve">The volume curve</a></li></ol></li><li><a href="#writing-a-wav-file">Writing a WAV file</a></li><li><a href="#the-tables">The tables</a><ol><li><a href="#waves">Waves</a></li><li><a href="#instrument-sets">Instrument sets</a></li><li><a href="#envelopes">Envelopes</a></li></ol></li><li><a href="#putting-the-files-together">Putting the files together</a></li></ol></li></ol>
+      </nav>
+      <nav aria-labelledby="index-title">
+        <p class="nav-title" id="index-title">Code blocks</p>
+        <ul class="block-index"><li><a href="#starttheprogram">start the program</a></li><li><a href="#printthehelp">print the help</a></li><li><a href="#renderorreporttheerror">render or report the error</a></li><li><a href="#readthevalueafteranoption">read the value after an option</a></li><li><a href="#renderafilefromthecommandline">render a file from the command line</a></li><li><a href="#readtheinputandoutputnames">read the input and output names</a></li><li><a href="#setupthesynthfromtheoptions">set up the synth from the options</a></li><li><a href="#renderandwritethewavfile">render and write the WAV file</a></li><li><a href="#declareatimedmessage">declare a timed message</a></li><li><a href="#declareasong">declare a song</a></li><li><a href="#readbig-endianandvariable-lengthnumbers">read big-endian and variable-length numbers</a></li><li><a href="#parseamidifile">parse a MIDI file</a></li><li><a href="#findtheheaderandreadit">find the header and read it</a></li><li><a href="#setuptheeventlistandthetempomap">set up the event list and the tempo map</a></li><li><a href="#readeverytrackchunk">read every track chunk</a></li><li><a href="#skipchunksthatarenottracks">skip chunks that are not tracks</a></li><li><a href="#readtheeventsofonetrack">read the events of one track</a></li><li><a href="#readthedeltatimeandthestatusbyte">read the delta time and the status byte</a></li><li><a href="#readametaevent">read a meta event</a></li><li><a href="#readasystemexclusiveevent">read a system exclusive event</a></li><li><a href="#readachannelmessage">read a channel message</a></li><li><a href="#puteventsandtemposintimeorder">put events and tempos in time order</a></li><li><a href="#turnticksintoseconds">turn ticks into seconds</a></li><li><a href="#returnthesong">return the song</a></li><li><a href="#sendonemessagetothesynth">send one message to the synth</a></li><li><a href="#declaretheplayer">declare the player</a></li><li><a href="#implementtheplayer">implement the player</a></li><li><a href="#createaplayer">create a player</a></li><li><a href="#computeeventtimesforthecurrentrate">compute event times for the current rate</a></li><li><a href="#tellwhenthesongisover">tell when the song is over</a></li><li><a href="#timetheeventsinwholesamplespertick">time the events in whole samples per tick</a></li><li><a href="#setupthetempowalk">set up the tempo walk</a></li><li><a href="#addthetempochangesbeforetheevent">add the tempo changes before the event</a></li><li><a href="#converttheeventticktoseconds">convert the event tick to seconds</a></li><li><a href="#fillanaudiobuffer">fill an audio buffer</a></li><li><a href="#keepthesynthsoundingwhilestopped">keep the synth sounding while stopped</a></li><li><a href="#preparetheframecounters">prepare the frame counters</a></li><li><a href="#sendtheeventsthataredue">send the events that are due</a></li><li><a href="#renderuptothenextevent">render up to the next event</a></li><li><a href="#stopattheend">stop at the end</a></li><li><a href="#renderawholesongoffline">render a whole song offline</a></li><li><a href="#settheengineconstants">set the engine constants</a></li><li><a href="#declarethevoicekindsandtheenvelopestates">declare the voice kinds and the envelope states</a></li><li><a href="#declareavoice">declare a voice</a></li><li><a href="#namethenotethatownsthevoice">name the note that owns the voice</a></li><li><a href="#storethewaveposition">store the wave position</a></li><li><a href="#storethepitcheffectsandthelifetime">store the pitch effects and the lifetime</a></li><li><a href="#storethelevelandthepan">store the level and the pan</a></li><li><a href="#storetheenvelope">store the envelope</a></li><li><a href="#storethenoteflagsandpendingchanges">store the note flags and pending changes</a></li><li><a href="#makeanidlevoice">make an idle voice</a></li><li><a href="#declareamidichannel">declare a MIDI channel</a></li><li><a href="#declaretheautodetunechoices">declare the auto detune choices</a></li><li><a href="#declarethesynth">declare the synth</a></li><li><a href="#implementthesynthesizer">implement the synthesizer</a></li><li><a href="#createasynth">create a synth</a></li><li><a href="#readandchangethesettings">read and change the settings</a></li><li><a href="#resetvoicesandchannels">reset voices and channels</a></li><li><a href="#decodeamidishortmessage">decode a MIDI short message</a></li><li><a href="#handleacontroller">handle a controller</a></li><li><a href="#setthevibratodepth">set the vibrato depth</a></li><li><a href="#setvolumeandpanandexpression">set volume and pan and expression</a></li><li><a href="#markthesustainpedal">mark the sustain pedal</a></li><li><a href="#selectthepitchbendrange">select the pitch bend range</a></li><li><a href="#silenceorresetthechannel">silence or reset the channel</a></li><li><a href="#releaseeverynoteofachannel">release every note of a channel</a></li><li><a href="#convertthepitchbendtocents">convert the pitch bend to cents</a></li><li><a href="#handlesccmodesystemexclusivemessages">handle SCC mode system exclusive messages</a></li><li><a href="#checktheheaderandthechecksum">check the header and the checksum</a></li><li><a href="#enterorleavesccmode">enter or leave SCC mode</a></li><li><a href="#loadan8-bituserwave">load an 8-bit user wave</a></li><li><a href="#loada4-bituserwave">load a 4-bit user wave</a></li><li><a href="#staggerthestartofnewvoices">stagger the start of new voices</a></li><li><a href="#findavoiceforanewnote">find a voice for a new note</a></li><li><a href="#takethenextfreevoice">take the next free voice</a></li><li><a href="#stealavoicewhenallarebusy">steal a voice when all are busy</a></li><li><a href="#startanote">start a note</a></li><li><a href="#startdrumvoicesonchannel10">start drum voices on channel 10</a></li><li><a href="#setthefieldseverynoteshares">set the fields every note shares</a></li><li><a href="#choosethewaveandtheenvelope">choose the wave and the envelope</a></li><li><a href="#usetheuserwaveofsccmode">use the user wave of SCC mode</a></li><li><a href="#loadthewavewithitsvolumeanddetune">load the wave with its volume and detune</a></li><li><a href="#turnenvelopetimesintosteps">turn envelope times into steps</a></li><li><a href="#definethestepofastage">define the step of a stage</a></li><li><a href="#setthesustainlevel">set the sustain level</a></li><li><a href="#setthestepsofthestages">set the steps of the stages</a></li><li><a href="#keepthereleasetime">keep the release time</a></li><li><a href="#skipaninstantattack">skip an instant attack</a></li><li><a href="#setthefirstpitchandstorethevoice">set the first pitch and store the voice</a></li><li><a href="#buildthevoicesofadrumhit">build the voices of a drum hit</a></li><li><a href="#readthechannelandthekitkey">read the channel and the kit key</a></li><li><a href="#lookupthedrumparameters">look up the drum parameters</a></li><li><a href="#buildonedrumvoice">build one drum voice</a></li><li><a href="#makethevoicesofthehit">make the voices of the hit</a></li><li><a href="#endanote">end a note</a></li><li><a href="#moveavoiceintoitsrelease">move a voice into its release</a></li><li><a href="#lookupthefrequencyofakey">look up the frequency of a key</a></li><li><a href="#bendafrequencybycents">bend a frequency by cents</a></li><li><a href="#computetheautodetuneofachannel">compute the auto detune of a channel</a></li><li><a href="#mixonestereosample">mix one stereo sample</a></li><li><a href="#skipsilentanddelayedvoices">skip silent and delayed voices</a></li><li><a href="#advancetheenvelopeandthedrumeffects">advance the envelope and the drum effects</a></li><li><a href="#steptheenvelope">step the envelope</a></li><li><a href="#fadeandglideadrumvoice">fade and glide a drum voice</a></li><li><a href="#scalethesampleandaddittothemix">scale the sample and add it to the mix</a></li><li><a href="#applythemastervolumeandclip">apply the master volume and clip</a></li><li><a href="#renderfloatingpointsamples">render floating point samples</a></li><li><a href="#stepavoicetoitsnextwavesample">step a voice to its next wave sample</a></li><li><a href="#applypendingchangesatthestartofthewave">apply pending changes at the start of the wave</a></li><li><a href="#loadthenoisevalueorthewavesample">load the noise value or the wave sample</a></li><li><a href="#averagethewaveoveroneoutputsample">average the wave over one output sample</a></li><li><a href="#returntheheldvaluewhenthestepislong">return the held value when the step is long</a></li><li><a href="#takeonenewnoisevalueperoutputsample">take one new noise value per output sample</a></li><li><a href="#integratethestepsinsidethewindow">integrate the steps inside the window</a></li><li><a href="#declarethemersennetwisterstate">declare the Mersenne Twister state</a></li><li><a href="#implementthemersennetwister">implement the Mersenne Twister</a></li><li><a href="#seedthegenerator">seed the generator</a></li><li><a href="#producethenextnumber">produce the next number</a></li><li><a href="#drawonerandomnoisevalue">draw one random noise value</a></li><li><a href="#buildthevolumecurve">build the volume curve</a></li><li><a href="#writewavfilebytes">write WAV file bytes</a></li><li><a href="#declareabuilt-inwave">declare a built-in wave</a></li><li><a href="#listthe37built-inwaves">list the 37 built-in waves</a></li><li><a href="#mapeachprogramtoawave">map each program to a wave</a></li><li><a href="#listtheenvelopeofeachprogram">list the envelope of each program</a></li><li><a href="#/src/main.rs">/src/main.rs</a></li><li><a href="#/src/smf.rs">/src/smf.rs</a></li><li><a href="#/src/lib.rs">/src/lib.rs</a></li><li><a href="#/src/data.rs">/src/data.rs</a></li><li><a href="#/cargo.toml">/Cargo.toml</a></li></ul>
+      </nav>
+    </aside>
+    <main>
+      <h1 id="xscc">XSCC</h1><p>This project is a port of the <a class="reference external" href="https://gashisoft.web.fc2.com/P/GsorigE.htm">GXSCC</a> synthesizer, written in Rust.</p>
+<p>The project was first created by an LLM, then the <tt class="docutils literal"><span class="pre">/nailit</span></tt> skill was invoked on it to generate this explanation. It was then edited by a human. It demonstrates a potential use for literate programming tools to help understand LLM-generated code.</p>
+<p>&quot;SCC&quot; is the name of a Konami sound chip for the MSX computer. That chip plays short waveforms of 32 signed bytes in a loop (<a class="reference external" href="https://unpkg.com/@nataliapc/mcp-openmsx@1.2.13/resources/audio/sound_cartridge_scc.md">SCC sound cartridge notes</a>). The synthesizer in this book uses the same idea: every melody note plays a <a class="reference external" href="#storethewaveposition">wave of 32 samples</a>.</p>
+
+<h2 id="from-a-file-to-a-wav-file">From a file to a WAV file</h2><p>A song is a list of MIDI messages with times. The player sends each message to the synthesizer at its time, and takes audio samples back. The program writes the samples to a WAV file.</p>
+<figure><img src="img/flow.svg" alt="Data flow. A MIDI file goes through smf::parse into a Song. The Player reads the Song, sends messages to the Synth and receives samples. render_song and wav_bytes write a WAV file."><figcaption>Figure 1. The path of the audio.</figcaption></figure>
+<h2 id="build-and-run">Build and run</h2><div class="code-block language-sh"><pre><code class="cb-content">nailit tangle xscc.md out/
+cd out
+cargo run --release -- --render song.mid song.wav</code></pre></div><h2 id="the-entry-point">The entry point</h2>
+<h3 id="two-ways-to-start">Two ways to start</h3><p><tt class="docutils literal"><span class="pre">--render</span></tt> writes a WAV file. <tt class="docutils literal"><span class="pre">--help</span></tt>, or a command line without <tt class="docutils literal"><span class="pre">--render</span></tt>, prints the options.</p><div class="code-block language-rust" id="starttheprogram"><header class="block-title"><a href="#starttheprogram">start the program</a></header><pre><code class="cb-content">fn main() {
+  let args: Vec&lt;String&gt; = std::env::args().skip(1).collect();
+  </code><code class="cb-reference"><a href="#printthehelp">@{print the help}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#renderorreporttheerror">@{render or report the error}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#/src/main.rs">/src/main.rs</a> </footer></div><p>The program reads its own arguments and uses no option parser. The help text is the whole interface:</p><div class="code-block language-rust" id="printthehelp"><header class="block-title"><a href="#printthehelp">print the help</a></header><pre><code class="cb-content">if args.iter().any(|a| a == "--help") || !args.iter().any(|a| a == "--render") {
+  println!(
+    "xscc --render &lt;in.mid&gt; &lt;out.wav&gt; [--rate N (default 48000)] \
+     [--set 0-7] [--mono] [--linear] [--detune none|8|14]"
+  );
+  return;
+}</code></pre><footer class="used-by">Used by <a href="#starttheprogram">start the program</a> </footer></div><p>A render error goes to standard error with exit code 1, so a script can see the failure.</p><div class="code-block language-rust" id="renderorreporttheerror"><header class="block-title"><a href="#renderorreporttheerror">render or report the error</a></header><pre><code class="cb-content">if let Err(e) = cli_render(&amp;args) {
+  eprintln!("{e}");
+  std::process::exit(1);
+}</code></pre><footer class="used-by">Used by <a href="#starttheprogram">start the program</a> </footer></div><h3 id="options-with-a-value">Options with a value</h3><p>An option such as <tt class="docutils literal"><span class="pre">--rate 44100</span></tt> takes the argument after it. This small function finds it.</p><div class="code-block language-rust" id="readthevalueafteranoption"><header class="block-title"><a href="#readthevalueafteranoption">read the value after an option</a></header><pre><code class="cb-content">fn arg_val(args: &amp;[String], name: &amp;str) -&gt; Option&lt;String&gt; {
+  args.iter()
+    .position(|a| a == name)
+    .and_then(|i| args.get(i + 1))
+    .cloned()
+}</code></pre><footer class="used-by">Used by <a href="#/src/main.rs">/src/main.rs</a> </footer></div><h3 id="rendering-from-the-command-line">Rendering from the command line</h3><p>The render needs no thread and no audio device.</p><div class="code-block language-rust" id="renderafilefromthecommandline"><header class="block-title"><a href="#renderafilefromthecommandline">render a file from the command line</a></header><pre><code class="cb-content">fn cli_render(args: &amp;[String]) -&gt; Result&lt;(), String&gt; {
+  </code><code class="cb-reference"><a href="#readtheinputandoutputnames">@{read the input and output names}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#setupthesynthfromtheoptions">@{set up the synth from the options}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#renderandwritethewavfile">@{render and write the WAV file}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#/src/main.rs">/src/main.rs</a> </footer></div><p>The input and output names follow <tt class="docutils literal"><span class="pre">--render</span></tt>. The <tt class="docutils literal"><span class="pre">unwrap</span></tt> is safe because <a class="reference external" href="#printthehelp">the entry point</a> calls this function only when <tt class="docutils literal"><span class="pre">--render</span></tt> is present.</p><div class="code-block language-rust" id="readtheinputandoutputnames"><header class="block-title"><a href="#readtheinputandoutputnames">read the input and output names</a></header><pre><code class="cb-content">let i = args.iter().position(|a| a == "--render").unwrap();
+let (inp, out) = (
+  args.get(i + 1)
+    .ok_or("usage: --render &lt;in.mid&gt; &lt;out.wav&gt;")?,
+  args.get(i + 2).ok_or("missing output file")?,
+);
+let song = smf::parse(&amp;std::fs::read(inp).map_err(|e| e.to_string())?)?;</code></pre><footer class="used-by">Used by <a href="#renderafilefromthecommandline">render a file from the command line</a> </footer></div><p>An option with a value that does not parse is ignored, and the default stays.</p><div class="code-block language-rust" id="setupthesynthfromtheoptions"><header class="block-title"><a href="#setupthesynthfromtheoptions">set up the synth from the options</a></header><pre><code class="cb-content">let rate: u32 = arg_val(args, "--rate")
+  .and_then(|v| v.parse().ok())
+  .unwrap_or(48000);
+let mut s = Synth::new(rate);
+if let Some(v) = arg_val(args, "--set").and_then(|v| v.parse().ok()) {
+  s.set_instrument_set(v);
+}
+if args.iter().any(|a| a == "--mono") {
+  s.set_mono(true);
+}
+if args.iter().any(|a| a == "--linear") {
+  s.linear_volume = true;
+}
+match arg_val(args, "--detune").as_deref() {
+  Some("none") =&gt; s.detune = Detune::None,
+  Some("8") =&gt; s.detune = Detune::Max8,
+  Some("14") =&gt; s.detune = Detune::Max14,
+  _ =&gt; {}
+}</code></pre><footer class="used-by">Used by <a href="#renderafilefromthecommandline">render a file from the command line</a> </footer></div><p>The render adds a tail of 2 seconds after the last event, so the last notes can fade (see <a class="reference external" href="#renderawholesongoffline">render a whole song offline</a>).</p><div class="code-block language-rust" id="renderandwritethewavfile"><header class="block-title"><a href="#renderandwritethewavfile">render and write the WAV file</a></header><pre><code class="cb-content">let pcm = smf::render_song(&amp;song, &amp;mut s, 2.0);
+std::fs::write(out, xscc::wav_bytes(&amp;pcm, rate)).map_err(|e| e.to_string())?;
+println!(
+  "wrote {out}: {:.1} s at {rate} Hz",
+  pcm.len() as f64 / 2.0 / rate as f64
+);
+Ok(())</code></pre><footer class="used-by">Used by <a href="#renderafilefromthecommandline">render a file from the command line</a> </footer></div><h2 id="reading-a-midi-file">Reading a MIDI file</h2><p>This file has two jobs: it reads a Standard MIDI File, and it plays the result into a <tt class="docutils literal"><span class="pre">Synth</span></tt> with sample accuracy.</p>
+
+<h3 id="the-song-model">The song model</h3><p>A message is either a short channel message or a System Exclusive (SysEx) message. <tt class="docutils literal"><span class="pre">port</span></tt> selects one of the two banks of 16 channels. Each timed message keeps both its tick and its time in seconds.</p><div class="code-block language-rust" id="declareatimedmessage"><header class="block-title"><a href="#declareatimedmessage">declare a timed message</a></header><pre><code class="cb-content">#[derive(Clone, Debug)]
+pub enum Msg {
+  Short {
+    port: u8,
+    status: u8,
+    d1: u8,
+    d2: u8,
+  },
+  Sysex(Vec&lt;u8&gt;),
+}
+
+#[derive(Clone, Debug)]
+pub struct TimedMsg {
+  pub time: f64, // seconds at the exact tempo
+  pub tick: u64,
+  pub msg: Msg,
+}</code></pre><footer class="used-by">Used by <a href="#/src/smf.rs">/src/smf.rs</a> </footer></div><p>The song keeps the tempo map, because the player <a class="reference external" href="#timetheeventsinwholesamplespertick">computes its own times</a> for each sample rate.</p><div class="code-block language-rust" id="declareasong"><header class="block-title"><a href="#declareasong">declare a song</a></header><pre><code class="cb-content">#[derive(Clone, Debug)]
+pub struct Song {
+  pub events: Vec&lt;TimedMsg&gt;,
+  pub ticks_per_beat: u32,
+  pub tempos: Vec&lt;(u64, f64)&gt;, // tick, microseconds per beat
+}</code></pre><footer class="used-by">Used by <a href="#/src/smf.rs">/src/smf.rs</a> </footer></div><h3 id="numbers-in-the-file">Numbers in the file</h3><p>Numbers in a MIDI file have the most significant byte first. Times between events use a variable-length quantity: 7 bits in each byte, and the top bit means &quot;more bytes follow&quot; (<a class="reference external" href="https://ccrma.stanford.edu/~craig/14q/midifile/MidiFileFormat.html">MIDI file structure</a>). <tt class="docutils literal"><span class="pre">vlq</span></tt> reads at most 4 bytes, and returns <tt class="docutils literal"><span class="pre">None</span></tt> for a longer or cut value, so bad input cannot loop.</p><div class="code-block language-rust" id="readbig-endianandvariable-lengthnumbers"><header class="block-title"><a href="#readbig-endianandvariable-lengthnumbers">read big-endian and variable-length numbers</a></header><pre><code class="cb-content">fn be16(b: &amp;[u8]) -&gt; usize {
+  ((b[0] as usize) &lt;&lt; 8) | b[1] as usize
+}
+fn be32(b: &amp;[u8]) -&gt; usize {
+  ((b[0] as usize) &lt;&lt; 24)
+    | ((b[1] as usize) &lt;&lt; 16)
+    | ((b[2] as usize) &lt;&lt; 8)
+    | b[3] as usize
+}
+
+fn vlq(d: &amp;[u8], p: &amp;mut usize) -&gt; Option&lt;u64&gt; {
+  let mut v = 0u64;
+  for _ in 0..4 {
+    let b = *d.get(*p)?;
+    *p += 1;
+    v = (v &lt;&lt; 7) | (b &amp; 0x7f) as u64;
+    if b &amp; 0x80 == 0 {
+      return Some(v);
+    }
+  }
+  None
+}</code></pre><footer class="used-by">Used by <a href="#/src/smf.rs">/src/smf.rs</a> </footer></div><h3 id="the-parser">The parser</h3><p>The parser accepts a <tt class="docutils literal"><span class="pre">.mid</span></tt> or <tt class="docutils literal"><span class="pre">.smf</span></tt> file. It also accepts an RMI file (wrapped in RIFF) and a file with a MacBinary prefix, because it searches for the <tt class="docutils literal"><span class="pre">MThd</span></tt> header and does not expect it at byte 0.</p><div class="code-block language-rust" id="parseamidifile"><header class="block-title"><a href="#parseamidifile">parse a MIDI file</a></header><pre><code class="cb-content">pub fn parse(data: &amp;[u8]) -&gt; Result&lt;Song, String&gt; {
+  </code><code class="cb-reference"><a href="#findtheheaderandreadit">@{find the header and read it}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#setuptheeventlistandthetempomap">@{set up the event list and the tempo map}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#readeverytrackchunk">@{read every track chunk}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#puteventsandtemposintimeorder">@{put events and tempos in time order}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#turnticksintoseconds">@{turn ticks into seconds}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#returnthesong">@{return the song}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#/src/smf.rs">/src/smf.rs</a> </footer></div><p>The header gives the number of tracks and the time division. If the top bit of the division is set, the file uses SMPTE time (<a class="reference external" href="https://www.personal.kent.edu/~sbirch/Music_Production/MP-II/MIDI/midi_file_format.htm">MIDI file format</a>). The parser does not support that form, and uses 480 ticks per beat.</p><div class="code-block language-rust" id="findtheheaderandreadit"><header class="block-title"><a href="#findtheheaderandreadit">find the header and read it</a></header><pre><code class="cb-content">let start = data
+  .windows(4)
+  .position(|w| w == b"MThd")
+  .ok_or("not a MIDI file (no MThd)")?;
+let d = &amp;data[start..];
+if d.len() &lt; 14 {
+  return Err("truncated header".into());
+}
+let ntrk = be16(&amp;d[10..]);
+let div = be16(&amp;d[12..]);
+let tpb = if div &amp; 0x8000 != 0 { 480 } else { div.max(1) } as u32;</code></pre><footer class="used-by">Used by <a href="#parseamidifile">parse a MIDI file</a> </footer></div><p>The default tempo is 500000 microseconds per beat, which is 120 beats per minute (<a class="reference external" href="https://foldoc.org/pub/misc/midi_file_spec">MIDI file specification</a>). <tt class="docutils literal"><span class="pre">order</span></tt> numbers the events as they appear in the file.</p><div class="code-block language-rust" id="setuptheeventlistandthetempomap"><header class="block-title"><a href="#setuptheeventlistandthetempomap">set up the event list and the tempo map</a></header><pre><code class="cb-content">let mut p = 8 + be32(&amp;d[4..]);
+let mut raw: Vec&lt;(u64, usize, Msg)&gt; = vec![]; // tick, order, msg
+let mut tempos: Vec&lt;(u64, f64)&gt; = vec![(0, 500000.0)];
+let mut order = 0;</code></pre><footer class="used-by">Used by <a href="#parseamidifile">parse a MIDI file</a> </footer></div><div class="code-block language-rust" id="readeverytrackchunk"><header class="block-title"><a href="#readeverytrackchunk">read every track chunk</a></header><pre><code class="cb-content">for _ in 0..ntrk {
+  </code><code class="cb-reference"><a href="#skipchunksthatarenottracks">@{skip chunks that are not tracks}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#readtheeventsofonetrack">@{read the events of one track}</a></code><code class="cb-content">
+  p = end;
+}</code></pre><footer class="used-by">Used by <a href="#parseamidifile">parse a MIDI file</a> </footer></div><p>A reader must skip chunk types that it does not know (<a class="reference external" href="https://foldoc.org/pub/misc/midi_file_spec">MIDI file specification</a>). The <tt class="docutils literal"><span class="pre">min</span></tt> keeps a wrong length from reading past the data.</p><div class="code-block language-rust" id="skipchunksthatarenottracks"><header class="block-title"><a href="#skipchunksthatarenottracks">skip chunks that are not tracks</a></header><pre><code class="cb-content">if p + 8 &gt; d.len() {
+  break;
+}
+let len = be32(&amp;d[p + 4..]);
+let id = &amp;d[p..p + 4];
+let end = (p + 8 + len).min(d.len());
+if id != b"MTrk" {
+  p = end;
+  continue;
+}</code></pre><footer class="used-by">Used by <a href="#readeverytrackchunk">read every track chunk</a> </footer></div><p>The tick, the running status and the port start again in each track.</p><div class="code-block language-rust" id="readtheeventsofonetrack"><header class="block-title"><a href="#readtheeventsofonetrack">read the events of one track</a></header><pre><code class="cb-content">let mut q = p + 8;
+let (mut tick, mut running, mut port) = (0u64, 0u8, 0u8);
+while q &lt; end {
+  </code><code class="cb-reference"><a href="#readthedeltatimeandthestatusbyte">@{read the delta time and the status byte}</a></code><code class="cb-content">
+  match status {
+    </code><code class="cb-reference"><a href="#readametaevent">@{read a meta event}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#readasystemexclusiveevent">@{read a system exclusive event}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#readachannelmessage">@{read a channel message}</a></code><code class="cb-content">
+    _ =&gt; break,
+  }
+}</code></pre><footer class="used-by">Used by <a href="#readeverytrackchunk">read every track chunk</a> </footer></div><p>A MIDI stream can omit a status byte that equals the one before. This is &quot;running status&quot; (<a class="reference external" href="https://www.personal.kent.edu/~sbirch/Music_Production/MP-II/MIDI/midi_file_format.htm">MIDI file format</a>). A byte with the top bit clear is then the first data byte.</p>
+<p>The same source says that a meta event or SysEx event cancels running status. This parser keeps it. A correct file gives the same result either way.</p><div class="code-block language-rust" id="readthedeltatimeandthestatusbyte"><header class="block-title"><a href="#readthedeltatimeandthestatusbyte">read the delta time and the status byte</a></header><pre><code class="cb-content">let Some(dt) = vlq(d, &amp;mut q) else { break };
+tick += dt;
+let Some(&amp;b) = d.get(q) else { break };
+let status = if b &amp; 0x80 != 0 {
+  q += 1;
+  b
+} else {
+  running
+};
+order += 1;</code></pre><footer class="used-by">Used by <a href="#readtheeventsofonetrack">read the events of one track</a> </footer></div><p>The parser uses three meta events. <tt class="docutils literal"><span class="pre">FF 51 03</span></tt> sets the tempo and <tt class="docutils literal"><span class="pre">FF 2F 00</span></tt> ends the track (<a class="reference external" href="https://www.personal.kent.edu/~sbirch/Music_Production/MP-II/MIDI/midi_file_format.htm">MIDI file format</a>). <tt class="docutils literal"><span class="pre">FF 21 01</span></tt> selects a port for the track, so that a file can use more than 16 channels (<a class="reference external" href="https://spessasus.github.io/spessasynth_core/extra/about-multi-port">multi-port files</a>). The older reference above does not list this event.</p><div class="code-block language-rust" id="readametaevent"><header class="block-title"><a href="#readametaevent">read a meta event</a></header><pre><code class="cb-content">0xff =&gt; {
+  let Some(&amp;ty) = d.get(q) else { break };
+  q += 1;
+  let Some(l) = vlq(d, &amp;mut q) else { break };
+  let l = l as usize;
+  if q + l &gt; end {
+    break;
+  }
+  let body = &amp;d[q..q + l];
+  if ty == 0x51 &amp;&amp; l == 3 {
+    tempos.push((
+      tick,
+      ((body[0] as f64) * 65536.0
+        + (body[1] as f64) * 256.0
+        + body[2] as f64)
+        .max(1.0),
+    ));
+  }
+  if ty == 0x21 &amp;&amp; l == 1 {
+    port = body[0] &amp; 1;
+  }
+  q += l;
+  if ty == 0x2f {
+    break;
+  }
+}</code></pre><footer class="used-by">Used by <a href="#readtheeventsofonetrack">read the events of one track</a> </footer></div><p>The parser keeps <tt class="docutils literal"><span class="pre">F0</span></tt> SysEx events, and puts the <tt class="docutils literal"><span class="pre">F0</span></tt> back in front of the data. It skips <tt class="docutils literal"><span class="pre">F7</span></tt> escape events.</p><div class="code-block language-rust" id="readasystemexclusiveevent"><header class="block-title"><a href="#readasystemexclusiveevent">read a system exclusive event</a></header><pre><code class="cb-content">0xf0 | 0xf7 =&gt; {
+  let Some(l) = vlq(d, &amp;mut q) else { break };
+  let l = l as usize;
+  if q + l &gt; end {
+    break;
+  }
+  if status == 0xf0 {
+    let mut v = vec![0xf0];
+    v.extend_from_slice(&amp;d[q..q + l]);
+    raw.push((tick, order, Msg::Sysex(v)));
+  }
+  q += l;
+}</code></pre><footer class="used-by">Used by <a href="#readtheeventsofonetrack">read the events of one track</a> </footer></div><p>Program change (<tt class="docutils literal"><span class="pre">C0</span></tt>) and channel pressure (<tt class="docutils literal"><span class="pre">D0</span></tt>) have one data byte. All other channel messages have two. Any other status byte ends the track.</p><div class="code-block language-rust" id="readachannelmessage"><header class="block-title"><a href="#readachannelmessage">read a channel message</a></header><pre><code class="cb-content">0x80..=0xef =&gt; {
+  running = status;
+  let n = if matches!(status &amp; 0xf0, 0xc0 | 0xd0) {
+    1
+  } else {
+    2
+  };
+  if q + n &gt; end {
+    break;
+  }
+  let (d1, d2) = (d[q], if n == 2 { d[q + 1] } else { 0 });
+  q += n;
+  raw.push((
+    tick,
+    order,
+    Msg::Short {
+      port,
+      status,
+      d1: d1 &amp; 0x7f,
+      d2: d2 &amp; 0x7f,
+    },
+  ));
+}</code></pre><footer class="used-by">Used by <a href="#readtheeventsofonetrack">read the events of one track</a> </footer></div><p>All tracks go into one list. The sort key is the tick and then the file order, so events at the same tick keep their order.</p><div class="code-block language-rust" id="puteventsandtemposintimeorder"><header class="block-title"><a href="#puteventsandtemposintimeorder">put events and tempos in time order</a></header><pre><code class="cb-content">raw.sort_by_key(|e| (e.0, e.1));
+tempos.sort_by_key(|t| t.0);</code></pre><footer class="used-by">Used by <a href="#parseamidifile">parse a MIDI file</a> </footer></div><p>To turn a tick into seconds, the closure walks the tempo map and adds each piece. A later tempo at the same tick wins.</p><div class="code-block language-rust" id="turnticksintoseconds"><header class="block-title"><a href="#turnticksintoseconds">turn ticks into seconds</a></header><pre><code class="cb-content">let secs = |tick: u64| -&gt; f64 {
+  let (mut t, mut last, mut us) = (0.0, 0u64, 500000.0);
+  for &amp;(tt, u) in &amp;tempos {
+    if tt &gt; tick {
+      break;
+    }
+    t += (tt - last) as f64 * us / 1e6 / tpb as f64;
+    last = tt;
+    us = u;
+  }
+  t + (tick - last) as f64 * us / 1e6 / tpb as f64
+};</code></pre><footer class="used-by">Used by <a href="#parseamidifile">parse a MIDI file</a> </footer></div><div class="code-block language-rust" id="returnthesong"><header class="block-title"><a href="#returnthesong">return the song</a></header><pre><code class="cb-content">let events: Vec&lt;TimedMsg&gt; = raw
+  .into_iter()
+  .map(|(t, _, m)| TimedMsg {
+    time: secs(t),
+    tick: t,
+    msg: m,
+  })
+  .collect();
+Ok(Song {
+  events,
+  ticks_per_beat: tpb,
+  tempos,
+})</code></pre><footer class="used-by">Used by <a href="#parseamidifile">parse a MIDI file</a> </footer></div><p>This is a small complete file, with format 0, one track, 96 ticks per beat and one note of one beat:</p><div class="code-block language-txt"><pre><code class="cb-content">00000000: 4d54 6864 0000 0006 0000 0001 0060 4d54  MThd.........`MT
+00000010: 726b 0000 0013 00ff 5103 07a1 2000 903c  rk......Q... ..&lt;
+00000020: 6460 803c 0000 ff2f 00           d`.&lt;.../.</code></pre></div><p>And this is what <tt class="docutils literal"><span class="pre">parse</span></tt> returns for it. The tempo map has two entries at tick 0: the default and the one from the file.</p><div class="code-block language-txt"><pre><code class="cb-content">ticks_per_beat = 96
+tempos = [(0, 500000.0), (0, 500000.0)]
+TimedMsg { time: 0.0, tick: 0, msg: Short { port: 0, status: 144, d1: 60, d2: 100 } }
+TimedMsg { time: 0.5, tick: 96, msg: Short { port: 0, status: 128, d1: 60, d2: 0 } }</code></pre></div><h2 id="playing-a-song">Playing a song</h2>
+<h3 id="one-message">One message</h3><div class="code-block language-rust" id="sendonemessagetothesynth"><header class="block-title"><a href="#sendonemessagetothesynth">send one message to the synth</a></header><pre><code class="cb-content">fn apply(s: &amp;mut Synth, m: &amp;Msg) {
+  match m {
+    Msg::Short {
+      port,
+      status,
+      d1,
+      d2,
+    } =&gt; s.short_msg(*port as usize, *status, *d1, *d2),
+    Msg::Sysex(v) =&gt; s.sysex(v),
+  }
+}</code></pre><footer class="used-by">Used by <a href="#/src/smf.rs">/src/smf.rs</a> </footer></div><h3 id="the-player">The player</h3><p><tt class="docutils literal"><span class="pre">pos</span></tt> is the next event to send. <tt class="docutils literal"><span class="pre">time</span></tt> is in song seconds. <tt class="docutils literal"><span class="pre">times</span></tt> holds the event times for the rate <tt class="docutils literal"><span class="pre">times_rate</span></tt>.</p><div class="code-block language-rust" id="declaretheplayer"><header class="block-title"><a href="#declaretheplayer">declare the player</a></header><pre><code class="cb-content">pub struct Player {
+  pub song: Song,
+  times: Vec&lt;f64&gt;,
+  times_rate: u32,
+  pos: usize,
+  pub time: f64, // song seconds
+  pub playing: bool,
+}</code></pre><footer class="used-by">Used by <a href="#/src/smf.rs">/src/smf.rs</a> </footer></div><div class="code-block language-rust" id="implementtheplayer"><header class="block-title"><a href="#implementtheplayer">implement the player</a></header><pre><code class="cb-content">impl Player {
+  </code><code class="cb-reference"><a href="#createaplayer">@{create a player}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#computeeventtimesforthecurrentrate">@{compute event times for the current rate}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#tellwhenthesongisover">@{tell when the song is over}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#fillanaudiobuffer">@{fill an audio buffer}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#/src/smf.rs">/src/smf.rs</a> </footer></div><p>A new player does not play. The <a class="reference external" href="#renderawholesongoffline">offline render</a> sets <tt class="docutils literal"><span class="pre">playing</span></tt>.</p><div class="code-block language-rust" id="createaplayer"><header class="block-title"><a href="#createaplayer">create a player</a></header><pre><code class="cb-content">pub fn new(song: Song) -&gt; Self {
+  Player {
+    song,
+    times: vec![],
+    times_rate: 0,
+    pos: 0,
+    time: 0.0,
+    playing: false,
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementtheplayer">implement the player</a> </footer></div><p>The times depend on the rate, so the player computes them again after a rate change.</p><div class="code-block language-rust" id="computeeventtimesforthecurrentrate"><header class="block-title"><a href="#computeeventtimesforthecurrentrate">compute event times for the current rate</a></header><pre><code class="cb-content">fn ensure_times(&amp;mut self, rate: u32) {
+  if self.times_rate != rate || self.times.len() != self.song.events.len() {
+    self.times = self.song.times_for_rate(rate);
+    self.times_rate = rate;
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementtheplayer">implement the player</a> </footer></div><p>A song is over one second after its last event.</p><div class="code-block language-rust" id="tellwhenthesongisover"><header class="block-title"><a href="#tellwhenthesongisover">tell when the song is over</a></header><pre><code class="cb-content">pub fn finished(&amp;self) -&gt; bool {
+  self.time &gt;= self.times.last().copied().unwrap_or(0.0) + 1.0
+}</code></pre><footer class="used-by">Used by <a href="#implementtheplayer">implement the player</a> </footer></div><h3 id="sequencer-timing">Sequencer timing</h3><p>The player does not use exact time. It gives each MIDI tick a whole number of output samples: the rate times the tempo, divided by the ticks per beat, and cut to an integer. So at some rates a song runs a little fast.</p>
+<p>The effect depends on the rate. At 480 ticks per beat and 120 beats per minute, 48000 Hz gives exactly 50 samples per tick. 44100 Hz gives 45.94, cut to 45.</p><div class="code-block language-rust" id="timetheeventsinwholesamplespertick"><header class="block-title"><a href="#timetheeventsinwholesamplespertick">time the events in whole samples per tick</a></header><pre><code class="cb-content">impl Song {
+  pub fn times_for_rate(&amp;self, rate: u32) -&gt; Vec&lt;f64&gt; {
+    </code><code class="cb-reference"><a href="#setupthetempowalk">@{set up the tempo walk}</a></code><code class="cb-content">
+    for e in &amp;self.events {
+      </code><code class="cb-reference"><a href="#addthetempochangesbeforetheevent">@{add the tempo changes before the event}</a></code><code class="cb-content">
+      </code><code class="cb-reference"><a href="#converttheeventticktoseconds">@{convert the event tick to seconds}</a></code><code class="cb-content">
+    }
+    out
+  }
+}</code></pre><footer class="used-by">Used by <a href="#/src/smf.rs">/src/smf.rs</a> </footer></div><p>The walk starts at tick 0 with the default tempo of 500000 microseconds per beat. <tt class="docutils literal"><span class="pre">samples</span></tt> counts the output samples up to <tt class="docutils literal"><span class="pre">last</span></tt>, the tick of the last tempo change. <tt class="docutils literal"><span class="pre">cur</span></tt> is the samples per tick since then, and <tt class="docutils literal"><span class="pre">ti</span></tt> is the next tempo change to apply.</p><div class="code-block language-rust" id="setupthetempowalk"><header class="block-title"><a href="#setupthetempowalk">set up the tempo walk</a></header><pre><code class="cb-content">let tpb = self.ticks_per_beat.max(1) as f64;
+let spt = |us: f64| (rate as f64 * us / 1e6 / tpb).floor().max(1.0);
+let mut out = Vec::with_capacity(self.events.len());
+let (mut samples, mut last, mut ti, mut cur) =
+  (0.0f64, 0u64, 0usize, spt(500000.0));</code></pre><footer class="used-by">Used by <a href="#timetheeventsinwholesamplespertick">time the events in whole samples per tick</a> </footer></div><p>Before an event, the walk applies every tempo change at or before its tick. It adds the samples of the stretch that just ended, then switches to the new tempo.</p><div class="code-block language-rust" id="addthetempochangesbeforetheevent"><header class="block-title"><a href="#addthetempochangesbeforetheevent">add the tempo changes before the event</a></header><pre><code class="cb-content">while ti &lt; self.tempos.len() &amp;&amp; self.tempos[ti].0 &lt;= e.tick {
+  samples += (self.tempos[ti].0 - last) as f64 * cur;
+  last = self.tempos[ti].0;
+  cur = spt(self.tempos[ti].1);
+  ti += 1;
+}</code></pre><footer class="used-by">Used by <a href="#timetheeventsinwholesamplespertick">time the events in whole samples per tick</a> </footer></div><p>The event time is the samples so far, plus the ticks since the last tempo change at the current rate, divided by the sample rate.</p><div class="code-block language-rust" id="converttheeventticktoseconds"><header class="block-title"><a href="#converttheeventticktoseconds">convert the event tick to seconds</a></header><pre><code class="cb-content">out.push((samples + (e.tick - last) as f64 * cur) / rate as f64);</code></pre><footer class="used-by">Used by <a href="#timetheeventsinwholesamplespertick">time the events in whole samples per tick</a> </footer></div><h3 id="filling-a-buffer">Filling a buffer</h3><p>The caller asks for a block of any length. Events can fall inside the block. So the player renders up to the next event, sends it, and continues.</p><div class="code-block language-rust" id="fillanaudiobuffer"><header class="block-title"><a href="#fillanaudiobuffer">fill an audio buffer</a></header><pre><code class="cb-content">pub fn render(&amp;mut self, s: &amp;mut Synth, out: &amp;mut [f32]) {
+  </code><code class="cb-reference"><a href="#keepthesynthsoundingwhilestopped">@{keep the synth sounding while stopped}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#preparetheframecounters">@{prepare the frame counters}</a></code><code class="cb-content">
+  while done &lt; total {
+    </code><code class="cb-reference"><a href="#sendtheeventsthataredue">@{send the events that are due}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#renderuptothenextevent">@{render up to the next event}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#stopattheend">@{stop at the end}</a></code><code class="cb-content">
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementtheplayer">implement the player</a> </footer></div><p>When the player does not play, it sends no events, but it still renders the synthesizer. So release tails can finish after <a class="reference external" href="#renderawholesongoffline">the offline render</a> stops the player. The <tt class="docutils literal"><span class="pre">fill(0.0)</span></tt> and the empty <tt class="docutils literal"><span class="pre">for</span></tt> loop have no effect, because <tt class="docutils literal"><span class="pre">render</span></tt> writes the whole buffer.</p><div class="code-block language-rust" id="keepthesynthsoundingwhilestopped"><header class="block-title"><a href="#keepthesynthsoundingwhilestopped">keep the synth sounding while stopped</a></header><pre><code class="cb-content">if !self.playing {
+  out.fill(0.0);
+  for _ in 0..0 {}
+  s.render(out);
+  return;
+}</code></pre><footer class="used-by">Used by <a href="#fillanaudiobuffer">fill an audio buffer</a> </footer></div><div class="code-block language-rust" id="preparetheframecounters"><header class="block-title"><a href="#preparetheframecounters">prepare the frame counters</a></header><pre><code class="cb-content">let rate = s.sample_rate() as f64;
+self.ensure_times(s.sample_rate());
+let mut done = 0usize; // frames
+let total = out.len() / 2;</code></pre><footer class="used-by">Used by <a href="#fillanaudiobuffer">fill an audio buffer</a> </footer></div><div class="code-block language-rust" id="sendtheeventsthataredue"><header class="block-title"><a href="#sendtheeventsthataredue">send the events that are due</a></header><pre><code class="cb-content">while self.pos &lt; self.song.events.len() &amp;&amp; self.times[self.pos] &lt;= self.time {
+  let e = self.song.events[self.pos].msg.clone();
+  apply(s, &amp;e);
+  self.pos += 1;
+}</code></pre><footer class="used-by">Used by <a href="#fillanaudiobuffer">fill an audio buffer</a> </footer></div><p>The distance to the next event in seconds gives the number of frames. At least one frame renders, so the loop always moves forward.</p><div class="code-block language-rust" id="renderuptothenextevent"><header class="block-title"><a href="#renderuptothenextevent">render up to the next event</a></header><pre><code class="cb-content">let mut n = total - done;
+if self.pos &lt; self.song.events.len() {
+  let dt = self.times[self.pos] - self.time;
+  n = n.min(((dt * rate).ceil() as usize).max(1));
+}
+s.render(&amp;mut out[done * 2..(done + n) * 2]);
+done += n;
+self.time += n as f64 / rate;</code></pre><footer class="used-by">Used by <a href="#fillanaudiobuffer">fill an audio buffer</a> </footer></div><div class="code-block language-rust" id="stopattheend"><header class="block-title"><a href="#stopattheend">stop at the end</a></header><pre><code class="cb-content">if self.finished() &amp;&amp; self.pos &gt;= self.song.events.len() {
+  self.playing = false;
+}</code></pre><footer class="used-by">Used by <a href="#fillanaudiobuffer">fill an audio buffer</a> </footer></div><h3 id="rendering-a-whole-song">Rendering a whole song</h3><p>The offline render runs the player and stops after the last event plus a tail. It renders in blocks of 1024 frames and cuts the extra samples at the end.</p><div class="code-block language-rust" id="renderawholesongoffline"><header class="block-title"><a href="#renderawholesongoffline">render a whole song offline</a></header><pre><code class="cb-content">pub fn render_song(song: &amp;Song, s: &amp;mut Synth, tail: f64) -&gt; Vec&lt;i16&gt; {
+  let mut p = Player::new(song.clone());
+  p.playing = true;
+  s.reset();
+  let frames = ((song
+    .times_for_rate(s.sample_rate())
+    .last()
+    .copied()
+    .unwrap_or(0.0)
+    + tail)
+    * s.sample_rate() as f64) as usize;
+  let mut out = Vec::with_capacity(frames * 2);
+  let mut buf = vec![0f32; 2048];
+  while out.len() &lt; frames * 2 {
+    p.render(s, &amp;mut buf);
+    out.extend(
+      buf.iter()
+        .map(|x| (x * 32768.0).clamp(-32768.0, 32767.0) as i16),
+    );
+  }
+  out.truncate(frames * 2);
+  out
+}</code></pre><footer class="used-by">Used by <a href="#/src/smf.rs">/src/smf.rs</a> </footer></div><h2 id="the-synthesizer">The synthesizer</h2><p>The engine uses no external library. You send it MIDI messages, and you pull interleaved stereo <tt class="docutils literal"><span class="pre">f32</span></tt> samples from it.</p>
+
+<h3 id="the-constants">The constants</h3><p><tt class="docutils literal"><span class="pre">ENV_MAX</span></tt> is the peak of the envelope. <tt class="docutils literal"><span class="pre">OCT_FIRST</span></tt> is the first entry of the octave table. <tt class="docutils literal"><span class="pre">VIB_PER_STEP</span></tt> turns the modulation controller into cents.</p><div class="code-block language-rust" id="settheengineconstants"><header class="block-title"><a href="#settheengineconstants">set the engine constants</a></header><pre><code class="cb-content">const BASE_HZ: f32 = 261.63;
+const SEMI: [f32; 12] = [
+  1.000000, // c
+  1.059463, // c#
+  1.122462, // d
+  1.189207, // d#
+  1.259921, // e
+  1.334840, // f
+  1.414214, // f#
+  1.498307, // g
+  1.587401, // g#
+  1.681793, // a
+  1.781797, // a#
+  1.887749, // b
+];
+const ENV_MAX: i32 = 536862720;
+const OCT_FIRST: f32 = 0.00390625; // 2^-8, first entry of the octave table
+const VIB_PER_STEP: f32 = 0.0558; // cents per CC1 step (0.07874 * 0.70866)
+const VEL_SCALE: f32 = 0.007874016; // 1/127
+pub const VOICES: usize = 64; // loop count 0x40 in the mixer
+pub const CHANNELS: usize = 32; // 2 ports x 16
+const SCC_WAVE_GAIN: i32 = 100; // estimated</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><h3 id="a-voice">A voice</h3><p>A voice is one sounding note, or one part of a drum hit. The engine has 64 of them. A voice is a wave voice or a noise voice. A melody note moves through the envelope states.</p><div class="code-block language-rust" id="declarethevoicekindsandtheenvelopestates"><header class="block-title"><a href="#declarethevoicekindsandtheenvelopestates">declare the voice kinds and the envelope states</a></header><pre><code class="cb-content">#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+  Wave,  // 32-sample wavetable voice
+  Noise, // held random value (drums)
+}
+
+#[derive(Clone, PartialEq)]
+enum EnvState {
+  Attack,
+  Decay,
+  Decay2,
+  Release,
+  Done,
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><div class="code-block language-rust" id="declareavoice"><header class="block-title"><a href="#declareavoice">declare a voice</a></header><pre><code class="cb-content">#[derive(Clone)]
+struct Voice {
+  </code><code class="cb-reference"><a href="#namethenotethatownsthevoice">@{name the note that owns the voice}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#storethewaveposition">@{store the wave position}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#storethepitcheffectsandthelifetime">@{store the pitch effects and the lifetime}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#storethelevelandthepan">@{store the level and the pan}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#storetheenvelope">@{store the envelope}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#storethenoteflagsandpendingchanges">@{store the note flags and pending changes}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><p><tt class="docutils literal"><span class="pre">live</span></tt> says that the mixer must process the voice. <tt class="docutils literal"><span class="pre">ch</span></tt> and <tt class="docutils literal"><span class="pre">key</span></tt> let a note off find it.</p><div class="code-block language-rust" id="namethenotethatownsthevoice"><header class="block-title"><a href="#namethenotethatownsthevoice">name the note that owns the voice</a></header><pre><code class="cb-content">live: bool,
+ch: usize,
+key: i32,
+kind: Kind,</code></pre><footer class="used-by">Used by <a href="#declareavoice">declare a voice</a> </footer></div><p><tt class="docutils literal"><span class="pre">idx</span></tt> is the position in the 32 samples. <tt class="docutils literal"><span class="pre">cur</span></tt> is the value that sounds now, and <tt class="docutils literal"><span class="pre">remain</span></tt> is how many output samples it still lasts. <tt class="docutils literal"><span class="pre">period</span></tt> is the length of one wave cycle in output samples.</p><div class="code-block language-rust" id="storethewaveposition"><header class="block-title"><a href="#storethewaveposition">store the wave position</a></header><pre><code class="cb-content">wave: [i32; 32],
+octave: i32,
+idx: i32,
+remain: f32,
+cur: f32,
+period: f32,
+freq: f32,
+drum: bool,</code></pre><footer class="used-by">Used by <a href="#declareavoice">declare a voice</a> </footer></div><p>Glide and life serve the drums. Vibrato and detune change the pitch of melody notes.</p><div class="code-block language-rust" id="storethepitcheffectsandthelifetime"><header class="block-title"><a href="#storethepitcheffectsandthelifetime">store the pitch effects and the lifetime</a></header><pre><code class="cb-content">glide: f32,  // cents per output sample
+gl_acc: f32, // accumulated glide in cents
+life: u32,   // samples until the voice is cut, 0 = unlimited
+age: u32,
+vib_depth: f32,
+vib_start: i64,
+detune: f32,</code></pre><footer class="used-by">Used by <a href="#declareavoice">declare a voice</a> </footer></div><p>The volume has 16 integer bits and 16 fraction bits (16.16), so a drum can fade by less than one step per sample.</p><div class="code-block language-rust" id="storethelevelandthepan"><header class="block-title"><a href="#storethelevelandthepan">store the level and the pan</a></header><pre><code class="cb-content">vol: i32,   // 16.16
+fade: i32,  // per sample, drums
+expr: i32,  // 0..127
+pan_l: i32, // 127 - pan
+pan_r: i32,</code></pre><footer class="used-by">Used by <a href="#declareavoice">declare a voice</a> </footer></div><p>The envelope level counts from 0 to <tt class="docutils literal"><span class="pre">ENV_MAX</span></tt>. Each step value is added or subtracted once per output sample.</p><div class="code-block language-rust" id="storetheenvelope"><header class="block-title"><a href="#storetheenvelope">store the envelope</a></header><pre><code class="cb-content">has_env: bool,
+env_state: EnvState, // 0 attack 1 decay 2 second decay 3 release 4 done
+level: i32,
+step_a: i32,
+step_d: i32,
+sustain: i32,
+step_d2: i32,
+step_r: i32,
+rel_samples: u32,</code></pre><footer class="used-by">Used by <a href="#declareavoice">declare a voice</a> </footer></div><p><tt class="docutils literal"><span class="pre">gate</span></tt> is true while the key is down. <tt class="docutils literal"><span class="pre">seq</span></tt> is the age order of notes, for <a class="reference external" href="#stealavoicewhenallarebusy">voice stealing</a>.</p><div class="code-block language-rust" id="storethenoteflagsandpendingchanges"><header class="block-title"><a href="#storethenoteflagsandpendingchanges">store the note flags and pending changes</a></header><pre><code class="cb-content">gate: bool,
+pedal: bool,      // release uses the pedal rate
+delay: u32,       // attack delay in samples
+pend_expr: Option&lt;i32&gt;, // applied when the wave wraps
+pend_pan: Option&lt;i32&gt;,
+seq: u64,</code></pre><footer class="used-by">Used by <a href="#declareavoice">declare a voice</a> </footer></div><div class="code-block language-rust" id="makeanidlevoice"><header class="block-title"><a href="#makeanidlevoice">make an idle voice</a></header><pre><code class="cb-content">impl Voice {
+  fn idle() -&gt; Self {
+    Voice {
+      live: false,
+      ch: 0,
+      key: 0,
+      kind: Kind::Wave,
+      wave: [0; 32],
+      octave: 0,
+      idx: -1,
+      remain: 0.0,
+      cur: 0.0,
+      period: 1.0,
+      freq: 440.0,
+      drum: false,
+      glide: 0.0,
+      gl_acc: 0.0,
+      life: 0,
+      age: 0,
+      vib_depth: 0.0,
+      vib_start: -1,
+      detune: 0.0,
+      vol: 0,
+      fade: 0,
+      expr: 0,
+      pan_l: 0,
+      pan_r: 0,
+      has_env: false,
+      env_state: EnvState::Attack,
+      level: 0,
+      step_a: 0,
+      step_d: 0,
+      sustain: 0,
+      step_d2: 0,
+      step_r: 0,
+      rel_samples: 0,
+      gate: false,
+      pedal: false,
+      delay: 0,
+      pend_expr: None,
+      pend_pan: None,
+      seq: 0,
+    }
+  }
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><h3 id="a-channel">A channel</h3><p>A new channel has volume 100, expression 127, pan 64, bend range 2 semitones and RPN 127/127. Bend 8192 is the centre of the 14-bit range, which means no bend (<a class="reference external" href="https://midi.org/summary-of-midi-1-0-messages">MIDI messages</a>).</p><div class="code-block language-rust" id="declareamidichannel"><header class="block-title"><a href="#declareamidichannel">declare a MIDI channel</a></header><pre><code class="cb-content">#[derive(Clone)]
+struct Chan {
+  program: u8,
+  volume: i32,
+  expr: i32,
+  pan: i32,
+  modulation: i32,
+  bend: i32, // 0..16383
+  bend_range: f32,
+  hold: bool,
+  rpn: (u8, u8),
+}
+
+impl Chan {
+  fn new() -&gt; Self {
+    Chan {
+      program: 0,
+      volume: 100,
+      expr: 127,
+      pan: 64,
+      modulation: 0,
+      bend: 8192,
+      bend_range: 2.0,
+      hold: false,
+      rpn: (127, 127),
+    }
+  }
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><div class="code-block language-rust" id="declaretheautodetunechoices"><header class="block-title"><a href="#declaretheautodetunechoices">declare the auto detune choices</a></header><pre><code class="cb-content">#[derive(Clone, Copy, PartialEq)]
+pub enum Detune {
+  None,
+  Max8,
+  Max14,
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><h3 id="the-state-of-the-synthesizer">The state of the synthesizer</h3><p><tt class="docutils literal"><span class="pre">linear_volume</span></tt> replaces the logarithmic volume curve with a linear one. SCC mode always <a class="reference external" href="#usetheuserwaveofsccmode">uses a linear volume</a>.</p><div class="code-block language-rust" id="declarethesynth"><header class="block-title"><a href="#declarethesynth">declare the synth</a></header><pre><code class="cb-content">pub struct Synth {
+  rate: u32,
+  voices: Vec&lt;Voice&gt;,
+  chans: Vec&lt;Chan&gt;,
+  curve: [i32; 128],
+  set: usize,
+  pub detune: Detune,
+  pub linear_volume: bool,
+  mono: bool,
+  master: i32,
+  seq: u64,
+  rng: Mt,
+  next_voice: usize,
+  delay_counter: u32, // rolling attack delay
+  scc_mode: bool,
+  user_waves: Vec&lt;Option&lt;[i32; 32]&gt;&gt;,
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><p>All methods of the synthesizer are in one <tt class="docutils literal"><span class="pre">impl</span></tt> block. The sections below explain each part.</p><div class="code-block language-rust" id="implementthesynthesizer"><header class="block-title"><a href="#implementthesynthesizer">implement the synthesizer</a></header><pre><code class="cb-content">impl Synth {
+  </code><code class="cb-reference"><a href="#createasynth">@{create a synth}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#readandchangethesettings">@{read and change the settings}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#resetvoicesandchannels">@{reset voices and channels}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#drawonerandomnoisevalue">@{draw one random noise value}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#computetheautodetuneofachannel">@{compute the auto detune of a channel}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#decodeamidishortmessage">@{decode a MIDI short message}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#handleacontroller">@{handle a controller}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#releaseeverynoteofachannel">@{release every note of a channel}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#convertthepitchbendtocents">@{convert the pitch bend to cents}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#staggerthestartofnewvoices">@{stagger the start of new voices}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#findavoiceforanewnote">@{find a voice for a new note}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#startanote">@{start a note}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#buildthevoicesofadrumhit">@{build the voices of a drum hit}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#buildonedrumvoice">@{build one drum voice}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#endanote">@{end a note}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#moveavoiceintoitsrelease">@{move a voice into its release}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#handlesccmodesystemexclusivemessages">@{handle SCC mode system exclusive messages}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#stepavoicetoitsnextwavesample">@{step a voice to its next wave sample}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#averagethewaveoveroneoutputsample">@{average the wave over one output sample}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#mixonestereosample">@{mix one stereo sample}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#renderfloatingpointsamples">@{render floating point samples}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><p>The default detune is &quot;Max 14cent&quot; and the default set is 0.</p><div class="code-block language-rust" id="createasynth"><header class="block-title"><a href="#createasynth">create a synth</a></header><pre><code class="cb-content">pub fn new(rate: u32) -&gt; Self {
+  let mut s = Synth {
+    rate,
+    voices: vec![Voice::idle(); VOICES],
+    chans: vec![Chan::new(); CHANNELS],
+    curve: volume_curve(),
+    set: 0,
+    detune: Detune::Max14,
+    linear_volume: false,
+    mono: false,
+    master: 127,
+    seq: 0,
+    rng: Mt::new(),
+    next_voice: 0,
+    delay_counter: 0,
+    scc_mode: false,
+    user_waves: vec![None; 128],
+  };
+  s.reset();
+  s
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>These methods read the rate or change one setting. <tt class="docutils literal"><span class="pre">set_instrument_set</span></tt> accepts any number and keeps it in range.</p><div class="code-block language-rust" id="readandchangethesettings"><header class="block-title"><a href="#readandchangethesettings">read and change the settings</a></header><pre><code class="cb-content">pub fn sample_rate(&amp;self) -&gt; u32 {
+  self.rate
+}
+pub fn set_instrument_set(&amp;mut self, i: usize) {
+  self.set = i.min(7);
+}
+pub fn set_mono(&amp;mut self, m: bool) {
+  self.mono = m;
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>A reset silences all voices and returns each channel to its defaults.</p>
+<p>It does not change <tt class="docutils literal"><span class="pre">scc_mode</span></tt> or the user waves. A caller that renders two songs on one synthesizer keeps SCC mode from the first song to the second. The notes then use the old user waves, and a program without a user wave is silent.</p><div class="code-block language-rust" id="resetvoicesandchannels"><header class="block-title"><a href="#resetvoicesandchannels">reset voices and channels</a></header><pre><code class="cb-content">pub fn reset(&amp;mut self) {
+  for v in &amp;mut self.voices {
+    v.live = false;
+  }
+  for c in &amp;mut self.chans {
+    *c = Chan::new();
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><h2 id="midi-messages">MIDI messages</h2>
+<h3 id="short-messages">Short messages</h3><p>A channel number is the port times 16 plus the low four bits of the status byte. A note on with velocity 0 means note off (<a class="reference external" href="https://www.cs.cmu.edu/~music/cmp/archives/cmsip/readings/davids-midi-spec.htm">MIDI specification notes</a>). The drum channel ignores pitch bend.</p><div class="code-block language-rust" id="decodeamidishortmessage"><header class="block-title"><a href="#decodeamidishortmessage">decode a MIDI short message</a></header><pre><code class="cb-content">pub fn short_msg(&amp;mut self, port: usize, status: u8, d1: u8, d2: u8) {
+  let ch = (port &amp; 1) * 16 + (status &amp; 15) as usize;
+  match status &amp; 0xf0 {
+    0x80 =&gt; self.note_off(ch, d1),
+    0x90 =&gt; {
+      if d2 == 0 {
+        self.note_off(ch, d1)
+      } else {
+        self.note_on(ch, d1, d2)
+      }
+    }
+    0xb0 =&gt; self.control(ch, d1, d2),
+    0xc0 =&gt; self.chans[ch].program = d1 &amp; 0x7f,
+    0xe0 =&gt; {
+      if ch % 16 != 9 {
+        self.chans[ch].bend = d1 as i32 | ((d2 as i32) &lt;&lt; 7);
+      }
+    }
+    _ =&gt; {}
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><h3 id="controllers">Controllers</h3><p>The cases are controller numbers of the MIDI standard (<a class="reference external" href="https://www.personal.kent.edu/~sbirch/Music_Production/MP-II/MIDI/midi_control_change_messages.htm">control change list</a>). The code ignores all other controllers.</p><div class="code-block language-rust" id="handleacontroller"><header class="block-title"><a href="#handleacontroller">handle a controller</a></header><pre><code class="cb-content">fn control(&amp;mut self, ch: usize, cc: u8, v: u8) {
+  let c = &amp;mut self.chans[ch];
+  match cc {
+    </code><code class="cb-reference"><a href="#setthevibratodepth">@{set the vibrato depth}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#setvolumeandpanandexpression">@{set volume and pan and expression}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#markthesustainpedal">@{mark the sustain pedal}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#selectthepitchbendrange">@{select the pitch bend range}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#silenceorresetthechannel">@{silence or reset the channel}</a></code><code class="cb-content">
+    _ =&gt; {}
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>Controller 1 is modulation. The value 0 turns vibrato off and forgets when it started. Any other value sets a depth of 0.0558 cents per step. So the full value gives about 7 cents.</p><div class="code-block language-rust" id="setthevibratodepth"><header class="block-title"><a href="#setthevibratodepth">set the vibrato depth</a></header><pre><code class="cb-content">1 =&gt; {
+  c.modulation = v as i32;
+  for x in self.voices.iter_mut().filter(|x| x.live &amp;&amp; x.ch == ch) {
+    if v == 0 {
+      x.vib_start = -1;
+      x.vib_depth = 0.0;
+    } else {
+      if x.vib_start &lt; 0 {
+        x.vib_start = x.age as i64;
+      }
+      x.vib_depth = v as f32 * VIB_PER_STEP;
+    }
+  }
+}</code></pre><footer class="used-by">Used by <a href="#handleacontroller">handle a controller</a> </footer></div><p>Volume (7) changes only the channel. Notes that already sound keep their volume. Pan (10) and expression (11) go to the sounding voices too, but they wait until <a class="reference external" href="#applypendingchangesatthestartofthewave">the wave starts again</a>.</p><div class="code-block language-rust" id="setvolumeandpanandexpression"><header class="block-title"><a href="#setvolumeandpanandexpression">set volume and pan and expression</a></header><pre><code class="cb-content">7 =&gt; c.volume = v as i32,
+10 =&gt; {
+  c.pan = v as i32;
+  for x in self.voices.iter_mut().filter(|x| x.live &amp;&amp; x.ch == ch) {
+    x.pend_pan = Some(v as i32);
+  }
+}
+11 =&gt; {
+  c.expr = v as i32;
+  for x in self.voices.iter_mut().filter(|x| x.live &amp;&amp; x.ch == ch) {
+    x.pend_expr = Some(v as i32);
+  }
+}</code></pre><footer class="used-by">Used by <a href="#handleacontroller">handle a controller</a> </footer></div><p>Controller 64 does not hold notes here. It marks the voices of the channel, and a marked voice <a class="reference external" href="#moveavoiceintoitsrelease">releases more slowly</a>.</p><div class="code-block language-rust" id="markthesustainpedal"><header class="block-title"><a href="#markthesustainpedal">mark the sustain pedal</a></header><pre><code class="cb-content">64 =&gt; {
+  c.hold = v != 0;
+  for x in self.voices.iter_mut().filter(|x| x.live &amp;&amp; x.ch == ch) {
+    x.pedal = v != 0;
+  }
+}</code></pre><footer class="used-by">Used by <a href="#handleacontroller">handle a controller</a> </footer></div><p>A Registered Parameter Number (RPN) selects what Data Entry (6) changes. RPN 0 is the pitch bend range (<a class="reference external" href="https://midi.org/summary-of-midi-1-0-messages">MIDI messages</a>). The port supports only that one, with a maximum of 24 semitones, and has no RPN fine tune. A non-registered number (98, 99) clears the selection: it sets the RPN to 127/127.</p><div class="code-block language-rust" id="selectthepitchbendrange"><header class="block-title"><a href="#selectthepitchbendrange">select the pitch bend range</a></header><pre><code class="cb-content">100 =&gt; c.rpn.1 = v,
+101 =&gt; c.rpn.0 = v,
+98 | 99 =&gt; c.rpn = (127, 127),
+6 =&gt; {
+  if c.rpn == (0, 0) {
+    c.bend_range = (v as f32).min(24.0);
+  }
+}</code></pre><footer class="used-by">Used by <a href="#handleacontroller">handle a controller</a> </footer></div><p>Controller 120 stops all voices of the channel at once. Controller 121 resets only expression, bend, pedal and modulation; volume, pan and program stay. Controller 123 releases all notes.</p><div class="code-block language-rust" id="silenceorresetthechannel"><header class="block-title"><a href="#silenceorresetthechannel">silence or reset the channel</a></header><pre><code class="cb-content">120 =&gt; {
+  for x in self.voices.iter_mut().filter(|x| x.ch == ch) {
+    x.live = false;
+  }
+}
+121 =&gt; {
+  c.expr = 127;
+  c.bend = 8192;
+  c.hold = false;
+  c.modulation = 0;
+  for x in self.voices.iter_mut().filter(|x| x.live &amp;&amp; x.ch == ch) {
+    x.pend_expr = Some(127);
+  }
+}
+123 =&gt; self.all_notes_off(ch),</code></pre><footer class="used-by">Used by <a href="#handleacontroller">handle a controller</a> </footer></div><p>Drum voices have a fixed life, so &quot;all notes off&quot; skips them.</p><div class="code-block language-rust" id="releaseeverynoteofachannel"><header class="block-title"><a href="#releaseeverynoteofachannel">release every note of a channel</a></header><pre><code class="cb-content">pub fn all_notes_off(&amp;mut self, ch: usize) {
+  for i in 0..self.voices.len() {
+    let v = &amp;self.voices[i];
+    if !v.live || v.drum || v.ch != ch || !v.gate {
+      continue;
+    }
+    self.voices[i].gate = false;
+    self.release(i);
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>The bend range is in semitones. The factor 0.0001220703125 is 1/8192, so a full bend gives the full range. The result is cut to whole cents.</p><div class="code-block language-rust" id="convertthepitchbendtocents"><header class="block-title"><a href="#convertthepitchbendtocents">convert the pitch bend to cents</a></header><pre><code class="cb-content">fn bend_cents(&amp;self, ch: usize) -&gt; f32 {
+  let c = &amp;self.chans[ch];
+  ((c.bend - 8192) as f64 * (c.bend_range as f64 * 100.0) * 0.0001220703125).trunc()
+    as f32
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><h3 id="scc-mode">SCC mode</h3><p>SysEx messages switch the engine into &quot;SCC mode 1&quot; and load user waves. These are the only SysEx messages that the port knows. The format is <tt class="docutils literal"><span class="pre">F0 7D 77 57 33</span></tt>, then the function, the data, a checksum and <tt class="docutils literal"><span class="pre">F7</span></tt>. The checksum makes the 7-bit sum of function, data and checksum equal zero. The method accepts the message with or without <tt class="docutils literal"><span class="pre">F0</span></tt> and <tt class="docutils literal"><span class="pre">F7</span></tt>.</p>
+<p>This message turns SCC mode on:</p><div class="code-block language-txt"><pre><code class="cb-content">F0 7D 77 57 33 00 01 7F F7   -&gt; scc_mode = true</code></pre></div><div class="code-block language-rust" id="handlesccmodesystemexclusivemessages"><header class="block-title"><a href="#handlesccmodesystemexclusivemessages">handle SCC mode system exclusive messages</a></header><pre><code class="cb-content">pub fn sysex(&amp;mut self, data: &amp;[u8]) {
+  </code><code class="cb-reference"><a href="#checktheheaderandthechecksum">@{check the header and the checksum}</a></code><code class="cb-content">
+  match (f, body) {
+    </code><code class="cb-reference"><a href="#enterorleavesccmode">@{enter or leave SCC mode}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#loadan8-bituserwave">@{load an 8-bit user wave}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#loada4-bituserwave">@{load a 4-bit user wave}</a></code><code class="cb-content">
+    _ =&gt; {}
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>The length test comes first, so the slices that follow cannot fail.</p><div class="code-block language-rust" id="checktheheaderandthechecksum"><header class="block-title"><a href="#checktheheaderandthechecksum">check the header and the checksum</a></header><pre><code class="cb-content">let d: Vec&lt;u8&gt; = data
+  .iter()
+  .copied()
+  .filter(|&amp;b| b != 0xf0 &amp;&amp; b != 0xf7)
+  .collect();
+if d.len() &lt; 7 || d[..4] != [0x7d, 0x77, 0x57, 0x33] {
+  return;
+}
+if d[4..].iter().fold(0u32, |a, &amp;b| a + b as u32) &amp; 0x7f != 0 {
+  return;
+} // checksum
+let (f, body) = (d[4], &amp;d[5..d.len() - 1]);</code></pre><footer class="used-by">Used by <a href="#handlesccmodesystemexclusivemessages">handle SCC mode system exclusive messages</a> </footer></div><p>Both changes reset the engine. Entering also erases all user waves.</p><div class="code-block language-rust" id="enterorleavesccmode"><header class="block-title"><a href="#enterorleavesccmode">enter or leave SCC mode</a></header><pre><code class="cb-content">(0, [0]) =&gt; {
+  self.scc_mode = false;
+  self.reset();
+}
+(0, [1]) =&gt; {
+  self.scc_mode = true;
+  self.reset();
+  self.user_waves = vec![None; 128];
+}</code></pre><footer class="used-by">Used by <a href="#handlesccmodesystemexclusivemessages">handle SCC mode system exclusive messages</a> </footer></div><p>A MIDI data byte has only 7 bits. So an 8-bit wave sample arrives as two nibbles, high first.</p><div class="code-block language-rust" id="loadan8-bituserwave"><header class="block-title"><a href="#loadan8-bituserwave">load an 8-bit user wave</a></header><pre><code class="cb-content">(0x01, b) if b.len() == 65 &amp;&amp; b[0] &lt; 128 =&gt; {
+  let mut w = [0i32; 32];
+  for k in 0..32 {
+    let n = ((b[1 + 2 * k] &amp; 15) &lt;&lt; 4 | (b[2 + 2 * k] &amp; 15)) as i8;
+    w[k] = n as i32 * SCC_WAVE_GAIN;
+  }
+  self.user_waves[b[0] as usize] = Some(w);
+}</code></pre><footer class="used-by">Used by <a href="#handlesccmodesystemexclusivemessages">handle SCC mode system exclusive messages</a> </footer></div><p>The 4-bit form sends one nibble for each sample. The low four bits are zero.</p><div class="code-block language-rust" id="loada4-bituserwave"><header class="block-title"><a href="#loada4-bituserwave">load a 4-bit user wave</a></header><pre><code class="cb-content">(0x11, b) if b.len() == 33 &amp;&amp; b[0] &lt; 128 =&gt; {
+  let mut w = [0i32; 32];
+  for k in 0..32 {
+    let n = ((b[1 + k] &amp; 15) &lt;&lt; 4) as i8;
+    w[k] = n as i32 * SCC_WAVE_GAIN;
+  }
+  self.user_waves[b[0] as usize] = Some(w);
+}</code></pre><footer class="used-by">Used by <a href="#handlesccmodesystemexclusivemessages">handle SCC mode system exclusive messages</a> </footer></div><h2 id="starting-and-stopping-notes">Starting and stopping notes</h2>
+<h3 id="the-start-delay">The start delay</h3><p>The engine delays the start of each new voice by a few samples. A rolling counter gives 0, 8, 16 and so on, and drops by 60 when it goes above 60. <a class="reference external" href="#setthefieldseverynoteshares">SCC mode has no delay</a>.</p><div class="code-block language-txt"><pre><code class="cb-content">[0, 8, 16, 24, 32, 40, 48, 56, 4, 12, 20, 28, 36, 44, 52, 60, 8, 16]</code></pre></div><div class="code-block language-rust" id="staggerthestartofnewvoices"><header class="block-title"><a href="#staggerthestartofnewvoices">stagger the start of new voices</a></header><pre><code class="cb-content">fn next_delay(&amp;mut self) -&gt; u32 {
+  let d = self.delay_counter;
+  self.delay_counter += 8;
+  if self.delay_counter &gt; 60 {
+    self.delay_counter -= 60;
+  }
+  d
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><h3 id="finding-a-voice">Finding a voice</h3><div class="code-block language-rust" id="findavoiceforanewnote"><header class="block-title"><a href="#findavoiceforanewnote">find a voice for a new note</a></header><pre><code class="cb-content">fn alloc(&amp;mut self) -&gt; usize {
+  </code><code class="cb-reference"><a href="#takethenextfreevoice">@{take the next free voice}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#stealavoicewhenallarebusy">@{steal a voice when all are busy}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>The engine keeps a rotating pointer and takes the next free voice after it.</p><div class="code-block language-rust" id="takethenextfreevoice"><header class="block-title"><a href="#takethenextfreevoice">take the next free voice</a></header><pre><code class="cb-content">for k in 1..=VOICES {
+  let i = (self.next_voice + k) % VOICES;
+  if !self.voices[i].live {
+    self.next_voice = i;
+    return i;
+  }
+}</code></pre><footer class="used-by">Used by <a href="#findavoiceforanewnote">find a voice for a new note</a> </footer></div><p>When all 64 voices are busy, a released voice goes first, the quietest one. If all keys are still down, the oldest voice goes. The large number <tt class="docutils literal"><span class="pre">1 &lt;&lt; 40</span></tt> puts every held voice behind every released one.</p><div class="code-block language-rust" id="stealavoicewhenallarebusy"><header class="block-title"><a href="#stealavoicewhenallarebusy">steal a voice when all are busy</a></header><pre><code class="cb-content">let mut best = 0;
+let mut score = i64::MAX;
+for (i, v) in self.voices.iter().enumerate() {
+  let s = if !v.gate {
+    v.level as i64 &gt;&gt; 8
+  } else {
+    (1 &lt;&lt; 40) + v.seq as i64
+  };
+  if s &lt; score {
+    score = s;
+    best = i;
+  }
+}
+self.next_voice = best;
+best</code></pre><footer class="used-by">Used by <a href="#findavoiceforanewnote">find a voice for a new note</a> </footer></div><h3 id="note-on">Note on</h3><div class="code-block language-rust" id="startanote"><header class="block-title"><a href="#startanote">start a note</a></header><pre><code class="cb-content">pub fn note_on(&amp;mut self, ch: usize, key: u8, vel: u8) {
+  let drum = ch % 16 == 9 &amp;&amp; !self.scc_mode;
+  self.seq += 1;
+  let c = self.chans[ch].clone();
+  </code><code class="cb-reference"><a href="#startdrumvoicesonchannel10">@{start drum voices on channel 10}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#setthefieldseverynoteshares">@{set the fields every note shares}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#choosethewaveandtheenvelope">@{choose the wave and the envelope}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#setthefirstpitchandstorethevoice">@{set the first pitch and store the voice}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>Channel 10 plays drums, except in SCC mode. A drum hit can make two voices. Each one gets its own delay and its own slot.</p><div class="code-block language-rust" id="startdrumvoicesonchannel10"><header class="block-title"><a href="#startdrumvoicesonchannel10">start drum voices on channel 10</a></header><pre><code class="cb-content">if drum {
+  for mut v in self.drum_voices(ch, key as i32, vel as i32) {
+    v.seq = self.seq;
+    v.delay = self.next_delay();
+    let i = self.alloc();
+    self.voices[i] = v;
+  }
+  return;
+}</code></pre><footer class="used-by">Used by <a href="#startanote">start a note</a> </footer></div><p>Expression and pan start as pending values, so the first wave cycle applies them. The note volume is channel volume times velocity, divided by 127.</p><div class="code-block language-rust" id="setthefieldseverynoteshares"><header class="block-title"><a href="#setthefieldseverynoteshares">set the fields every note shares</a></header><pre><code class="cb-content">let i = self.alloc();
+let mut v = Voice::idle();
+v.live = true;
+v.ch = ch;
+v.key = key as i32;
+v.gate = true;
+v.seq = self.seq;
+v.pedal = c.hold;
+v.delay = if self.scc_mode { 0 } else { self.next_delay() };
+v.pend_expr = Some(c.expr);
+v.pend_pan = Some(c.pan);
+v.vib_depth = c.modulation as f32 * VIB_PER_STEP;
+v.vib_start = if c.modulation &gt; 0 { 0 } else { -1 };
+let vi = (c.volume as f32 * VEL_SCALE * vel as f32) as i32;
+let vi = vi.clamp(0, 127);</code></pre><footer class="used-by">Used by <a href="#startanote">start a note</a> </footer></div><div class="code-block language-rust" id="choosethewaveandtheenvelope"><header class="block-title"><a href="#choosethewaveandtheenvelope">choose the wave and the envelope</a></header><pre><code class="cb-content">if self.scc_mode {
+  </code><code class="cb-reference"><a href="#usetheuserwaveofsccmode">@{use the user wave of SCC mode}</a></code><code class="cb-content">
+} else {
+  </code><code class="cb-reference"><a href="#loadthewavewithitsvolumeanddetune">@{load the wave with its volume and detune}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#turnenvelopetimesintosteps">@{turn envelope times into steps}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#skipaninstantattack">@{skip an instant attack}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#startanote">start a note</a> </footer></div><p>In SCC mode the volume is linear, with no envelope and no detune. A program without a user wave gives a voice that is not live, so it makes no sound.</p><div class="code-block language-rust" id="usetheuserwaveofsccmode"><header class="block-title"><a href="#usetheuserwaveofsccmode">use the user wave of SCC mode</a></header><pre><code class="cb-content">v.vol = vi &lt;&lt; 16; // linear in SCC mode
+match self.user_waves[c.program as usize] {
+  Some(w) =&gt; v.wave = w,
+  None =&gt; v.live = false,
+}
+v.has_env = false;
+v.detune = 0.0;</code></pre><footer class="used-by">Used by <a href="#choosethewaveandtheenvelope">choose the wave and the envelope</a> </footer></div><p>The instrument set gives the wave for the program. The engine multiplies each sample by the gain of the wave once, here, so the mixer does not need to.</p><div class="code-block language-rust" id="loadthewavewithitsvolumeanddetune"><header class="block-title"><a href="#loadthewavewithitsvolumeanddetune">load the wave with its volume and detune</a></header><pre><code class="cb-content">let widx = SETS[self.set][c.program as usize] as usize;
+let w = &amp;WAVES[widx];
+for k in 0..32 {
+  v.wave[k] = w.data[k] as i32 * w.gain;
+}
+v.octave = w.octave;
+v.vol = if self.linear_volume {
+  vi &lt;&lt; 16
+} else {
+  self.curve[vi as usize]
+};
+v.detune = self.detune_cents(ch);</code></pre><footer class="used-by">Used by <a href="#choosethewaveandtheenvelope">choose the wave and the envelope</a> </footer></div><p>The envelope table holds times in samples at 44100 Hz. The voice does not keep the times. It keeps a step: how far the level moves in one sample. A step is the distance to travel, divided by the time to travel it. A time of 0 gives a step of 0, so a stage with no time never moves.</p><div class="code-block language-rust" id="turnenvelopetimesintosteps"><header class="block-title"><a href="#turnenvelopetimesintosteps">turn envelope times into steps</a></header><pre><code class="cb-content">let e = ENVS[c.program as usize];
+v.has_env = true;
+</code><code class="cb-reference"><a href="#definethestepofastage">@{define the step of a stage}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#setthesustainlevel">@{set the sustain level}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#setthestepsofthestages">@{set the steps of the stages}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#keepthereleasetime">@{keep the release time}</a></code><code class="cb-content"></code></pre><footer class="used-by">Used by <a href="#choosethewaveandtheenvelope">choose the wave and the envelope</a> </footer></div><p>The times count samples at 44100 Hz, but the engine can run at another rate. At 48000 Hz there are 1.0884 times as many samples in a second, so each step must be 1.0884 times smaller for the stage to last the same time. So <tt class="docutils literal"><span class="pre">step</span></tt> divides its result by the ratio of the rate to 44100. For example, program 16 has an attack of 882 samples. <tt class="docutils literal"><span class="pre">ENV_MAX / 882</span></tt> is 608687. Divided by the ratio, it is 559231, which is the <tt class="docutils literal"><span class="pre">step_a</span></tt> in the table at the end of this section.</p>
+<p><tt class="docutils literal"><span class="pre">step</span></tt> cuts its result twice: once in the integer division of distance by time, and once when it converts the result back to <tt class="docutils literal"><span class="pre">i32</span></tt> after the ratio. The cuts can change a step by a small amount, and the table shows the results after them.</p><div class="code-block language-rust" id="definethestepofastage"><header class="block-title"><a href="#definethestepofastage">define the step of a stage</a></header><pre><code class="cb-content">let ratio = self.rate as f64 / 44100.0;
+let step = |num: i64, den: u32| -&gt; i32 {
+  if den == 0 {
+    0
+  } else {
+    ((num / den as i64) as f64 / ratio) as i32
+  }
+};</code></pre><footer class="used-by">Used by <a href="#turnenvelopetimesintosteps">turn envelope times into steps</a> </footer></div><p>The sustain value in the table has 16 bits, and a shift of 13 puts it on the level scale, which is <tt class="docutils literal"><span class="pre">ENV_MAX</span></tt> at the top. The decay needs this value as a distance, so the code keeps it in <tt class="docutils literal"><span class="pre">s</span></tt>.</p><div class="code-block language-rust" id="setthesustainlevel"><header class="block-title"><a href="#setthesustainlevel">set the sustain level</a></header><pre><code class="cb-content">let s = (e[2] as i64) &lt;&lt; 13;
+v.sustain = s as i32;</code></pre><footer class="used-by">Used by <a href="#turnenvelopetimesintosteps">turn envelope times into steps</a> </footer></div><p>The distance is different in each stage. The attack goes from 0 up to <tt class="docutils literal"><span class="pre">ENV_MAX</span></tt>. The first decay goes from <tt class="docutils literal"><span class="pre">ENV_MAX</span></tt> down to the sustain level. The second decay goes from the sustain level down to 0.</p><div class="code-block language-rust" id="setthestepsofthestages"><header class="block-title"><a href="#setthestepsofthestages">set the steps of the stages</a></header><pre><code class="cb-content">v.step_a = step(ENV_MAX as i64, e[0]);
+v.step_d = if e[1] == 0 {
+  0
+} else {
+  step(ENV_MAX as i64 - s, e[1])
+};
+v.step_d2 = step(s, e[3]);</code></pre><footer class="used-by">Used by <a href="#turnenvelopetimesintosteps">turn envelope times into steps</a> </footer></div><p>The release has no step here. Its distance is the level at the moment of the note off, which the engine does not know yet. So the voice keeps only the time, and <a class="reference external" href="#moveavoiceintoitsrelease">move a voice into its release</a> works out the step later.</p><div class="code-block language-rust" id="keepthereleasetime"><header class="block-title"><a href="#keepthereleasetime">keep the release time</a></header><pre><code class="cb-content">v.rel_samples = e[4];</code></pre><footer class="used-by">Used by <a href="#turnenvelopetimesintosteps">turn envelope times into steps</a> </footer></div><p>These are the steps for a few programs at a rate of 48000 Hz.</p><div class="code-block language-txt"><pre><code class="cb-content">program  step_a    step_d  sustain  step_d2  release (samples @44.1k)
+    0       0   51333  332980224   2311  2205
+   16    559231     0  536862720    0  1764
+   80       0     0  536862720    0  65
+   96       0  1436  529588224    0  1985</code></pre></div><p>An attack time of 0 means that the note starts at the peak. If there is no first decay either, it starts at the sustain level.</p><div class="code-block language-rust" id="skipaninstantattack"><header class="block-title"><a href="#skipaninstantattack">skip an instant attack</a></header><pre><code class="cb-content">if e[0] == 0 {
+  v.env_state = EnvState::Decay;
+  v.level = ENV_MAX;
+  if v.step_d == 0 {
+    v.env_state = EnvState::Decay2;
+    v.level = v.sustain;
+  }
+}</code></pre><footer class="used-by">Used by <a href="#choosethewaveandtheenvelope">choose the wave and the envelope</a> </footer></div><div class="code-block language-rust" id="setthefirstpitchandstorethevoice"><header class="block-title"><a href="#setthefirstpitchandstorethevoice">set the first pitch and store the voice</a></header><pre><code class="cb-content">if v.live {
+  let cents = self.bend_cents(ch) + v.detune;
+  v.freq = cents_freq(key as i32, cents, v.octave);
+  v.period = self.rate as f32 / v.freq;
+}
+self.voices[i] = v;</code></pre><footer class="used-by">Used by <a href="#startanote">start a note</a> </footer></div><h3 id="the-envelope">The envelope</h3><p>A melody note has four moving states: attack, decay, second decay and release. The second decay goes from the sustain level down to zero. If its time is 0, the note holds. In the table, 85 of the 128 programs have no second decay (see <a class="reference external" href="#listtheenvelopeofeachprogram">list the envelope of each program</a>).</p>
+<figure><img src="img/envelope.svg" alt="Envelope level over two seconds for three programs with note off at 1.5 seconds. Program 0 starts at the peak, drops fast to 0.62, then falls slowly and releases. Program 16 rises fast to the peak, holds until note off and releases. Program 46 falls in two slopes to zero before 0.5 seconds."><figcaption>Figure 2. Envelope levels that the engine produced for programs 0, 16 and 46 at 44100 Hz.</figcaption></figure>
+<h3 id="drum-voices">Drum voices</h3><p>Channel 10 has no envelope table. Each drum is a short noise voice or square voice with a fixed life, a linear fade and sometimes a pitch glide.</p><div class="code-block language-rust" id="buildthevoicesofadrumhit"><header class="block-title"><a href="#buildthevoicesofadrumhit">build the voices of a drum hit</a></header><pre><code class="cb-content">fn drum_voices(&amp;mut self, ch: usize, key: i32, vel: i32) -&gt; Vec&lt;Voice&gt; {
+  </code><code class="cb-reference"><a href="#readthechannelandthekitkey">@{read the channel and the kit key}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#lookupthedrumparameters">@{look up the drum parameters}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#makethevoicesofthehit">@{make the voices of the hit}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>Program 50 on the drum channel is a kick and snare kit: keys below 60 play the kick, and all other keys play the snare.</p><div class="code-block language-rust" id="readthechannelandthekitkey"><header class="block-title"><a href="#readthechannelandthekitkey">read the channel and the kit key</a></header><pre><code class="cb-content">let c = self.chans[ch].clone();
+let key = if c.program == 50 {
+  if key &lt; 60 { 35 } else { 38 }
+} else {
+  key
+};</code></pre><footer class="used-by">Used by <a href="#buildthevoicesofadrumhit">build the voices of a drum hit</a> </footer></div><p>Each row gives: noise or not, the pitch key, the life in samples at 44100 Hz, the glide in cents per sample, the fade per sample, and a volume factor <tt class="docutils literal"><span class="pre">k</span></tt>. The last row is for all other keys.</p><div class="code-block language-rust" id="lookupthedrumparameters"><header class="block-title"><a href="#lookupthedrumparameters">look up the drum parameters</a></header><pre><code class="cb-content">let (noise, note, life, glide, fd, k): (bool, i32, f64, f64, f64, f64) = match key
+{
+  35 | 36 =&gt; (false, 38, 540.0, 0.0, -0.004, 1.1), // !! KICK
+  41 | 43 =&gt; (false, 50, 1200.0, -0.6, -0.005, 0.75),
+  45 | 47 =&gt; (false, 58, 1200.0, -0.6, -0.005, 0.7),
+  48 | 50 =&gt; (false, 66, 1200.0, -0.6, -0.005, 0.7),
+  42 | 44 | 54 =&gt; (true, 150, 700.0, 0.0, -0.005, 0.4),
+  46 =&gt; (true, 167, 2500.0, 0.0, -0.01, 0.4),
+  49 =&gt; (true, 167, 25000.0, 0.0, -0.0035, 0.6),
+  51 =&gt; (true, 120, 1200.0, 0.0, -0.005, 0.45),
+  38 | 40 =&gt; (true, 140, 1600.0, 0.8, -0.005, 0.43), // !! SNARE
+  _ =&gt; (true, 150, 500.0, 0.0, -0.005, 0.3),
+};</code></pre><footer class="used-by">Used by <a href="#buildthevoicesofadrumhit">build the voices of a drum hit</a> </footer></div><p><tt class="docutils literal"><span class="pre">drum_voice</span></tt> builds one voice from a row of the table. A drum wave is a square of +32000 and -32000. All drums use the centre pan. Life, glide and fade scale with the sample rate. The expression comes from the channel.</p><div class="code-block language-rust" id="buildonedrumvoice"><header class="block-title"><a href="#buildonedrumvoice">build one drum voice</a></header><pre><code class="cb-content">fn drum_voice(
+  &amp;self,
+  ch: usize,
+  noise: bool,
+  note: i32,
+  life: f64,
+  glide: f64,
+  fd: f64,
+  vol: i32,
+) -&gt; Voice {
+  let r = self.rate as f64 / 44100.0;
+  let mut v = Voice::idle();
+  v.live = true;
+  v.drum = true;
+  v.gate = true;
+  v.ch = ch;
+  v.key = note;
+  v.kind = if noise { Kind::Noise } else { Kind::Wave };
+  if !noise {
+    for k in 0..32 {
+      v.wave[k] = if k &lt; 16 { 32000 } else { -32000 };
+    }
+  }
+  v.life = (r * life) as u32;
+  v.glide = (glide / r) as f32;
+  v.vol = if self.linear_volume {
+    vol.clamp(0, 127) &lt;&lt; 16
+  } else {
+    self.curve[vol.clamp(0, 127) as usize]
+  };
+  v.fade = ((fd / r) * 65536.0) as i32;
+  v.pend_expr = Some(self.chans[ch].expr);
+  v.pend_pan = Some(0x40);
+  v.freq = key_freq(note, 0);
+  v.period = self.rate as f32 / v.freq;
+  v
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>The volume is channel volume / 127, times <tt class="docutils literal"><span class="pre">k</span></tt>, times 1.2, times velocity. The snare has a second voice: a square tone at key 63 for 1200 samples, with a glide of -0.6 and no fade.</p><div class="code-block language-rust" id="makethevoicesofthehit"><header class="block-title"><a href="#makethevoicesofthehit">make the voices of the hit</a></header><pre><code class="cb-content">let vol = (c.volume as f32 * VEL_SCALE * (k * 1.2) as f32 * vel as f32) as i32;
+let mut out = vec![self.drum_voice(ch, noise, note, life, glide, fd, vol)];
+if key == 38 || key == 40 {
+  let vol2 = (c.volume as f32 * VEL_SCALE * vel as f32 * 0.6) as i32;
+  out.push(self.drum_voice(ch, false, 63, 1200.0, -0.6, 0.0, vol2));
+}
+out</code></pre><footer class="used-by">Used by <a href="#buildthevoicesofadrumhit">build the voices of a drum hit</a> </footer></div><p>The voices that this makes at 44100 Hz, for velocity 100:</p><div class="code-block language-txt"><pre><code class="cb-content">key  noise  note  life  glide  fade/sample  volume&gt;&gt;16  freq Hz
+ 36  false  38   540    0     -262      72  73.4
+ 38   true   140  1600  0.8     -327      18  26580.0
+ 38  false  63  1200   -0.6      0      22  311.1
+ 42   true   150   700    0     -327      16  47360.1
+ 46   true   167  2500    0     -655      16  126436.3
+ 49   true   167  25000    0     -229      27  126436.3</code></pre></div><h3 id="note-off">Note off</h3><p>A note off releases every held voice with that channel and key.</p><div class="code-block language-rust" id="endanote"><header class="block-title"><a href="#endanote">end a note</a></header><pre><code class="cb-content">pub fn note_off(&amp;mut self, ch: usize, key: u8) {
+  for i in 0..self.voices.len() {
+    let v = &amp;mut self.voices[i];
+    if v.live &amp;&amp; !v.drum &amp;&amp; v.ch == ch &amp;&amp; v.key == key as i32 &amp;&amp; v.gate {
+      v.gate = false;
+      self.release(i);
+    }
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>A voice without an envelope, or one that already releases, ends at once. The release step is the current level divided by the release time, so every release takes the same time from any level. With the pedal mark, the step is 0.00004 of the current level per sample.</p><div class="code-block language-rust" id="moveavoiceintoitsrelease"><header class="block-title"><a href="#moveavoiceintoitsrelease">move a voice into its release</a></header><pre><code class="cb-content">fn release(&amp;mut self, i: usize) {
+  let ratio = self.rate as f64 / 44100.0;
+  let v = &amp;mut self.voices[i];
+  if !v.has_env {
+    v.live = false;
+    return;
+  }
+  if v.env_state == EnvState::Release {
+    v.live = false;
+    return;
+  }
+  v.env_state = EnvState::Release;
+  if v.rel_samples == 0 {
+    v.env_state = EnvState::Done;
+  } else if v.pedal {
+    v.step_r = ((v.level as f64 * 0.00004) / ratio) as i32;
+  } else {
+    v.step_r = ((v.level as i64 / v.rel_samples as i64) as f64 / ratio) as i32;
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><h2 id="pitch">Pitch</h2>
+<h3 id="the-key-table">The key table</h3><p>A frequency is a base frequency times a power of two for the octave, times a factor for the semitone. The code clamps the key and the octave, so any number gives a valid frequency. Drum keys above 127 are valid and give very high noise rates.</p><div class="code-block language-rust" id="lookupthefrequencyofakey"><header class="block-title"><a href="#lookupthefrequencyofakey">look up the frequency of a key</a></header><pre><code class="cb-content">fn key_freq(n: i32, oct: i32) -&gt; f32 {
+  let n = n.max(0);
+  let o = ((n + 36) / 12 + oct).clamp(0, 29);
+  OCT_FIRST * 2f32.powi(o) * BASE_HZ * SEMI[(n % 12) as usize]
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><h3 id="cents">Cents</h3><p>For a pitch offset in cents (1/100 semitone), the code moves by whole semitones and then interpolates in hertz between two neighbour semitones. This is not the exact exponential curve.</p><div class="code-block language-txt"><pre><code class="cb-content">key_freq(60, 0) = 261.63 Hz
+key_freq(69, 0) = 440.01 Hz
+key_freq(72, 0) = 523.26 Hz
+key_freq(140, 0) = 26579.95 Hz
+cents_freq(60,   0, 0) = 261.630 Hz
+cents_freq(60,  50, 0) = 269.409 Hz
+cents_freq(60,   -50, 0) = 254.288 Hz
+cents_freq(60,   150, 0) = 285.429 Hz</code></pre></div><div class="code-block language-rust" id="bendafrequencybycents"><header class="block-title"><a href="#bendafrequencybycents">bend a frequency by cents</a></header><pre><code class="cb-content">fn cents_freq(n: i32, cents: f32, oct: i32) -&gt; f32 {
+  if cents == 0.0 {
+    return key_freq(n, oct);
+  }
+  let semis = (cents / 100.0).trunc() as i32;
+  let frac = cents - semis as f32 * 100.0;
+  let a = key_freq(n + semis, oct);
+  let b = key_freq(n + semis + if frac &gt;= 0.0 { 1 } else { -1 }, oct);
+  a + (b - a) * frac.abs() * 0.01
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><h3 id="auto-detune">Auto detune</h3><p>Auto detune gives each channel a small fixed offset. All offsets are zero or negative:</p><div class="code-block language-txt"><pre><code class="cb-content">channel   0   1   2   3   4   5   6   7   8   9  10  11  12  13  14  15
+Max8     -8  -5  -2  -7  -4  -1  -6  -3   0  -8  -5  -2  -7  -4  -1  -6
+Max14   -14 -11  -8  -5 -13 -10  -7  -4 -12  -9  -6  -3 -11  -8  -5  -2</code></pre></div><div class="code-block language-rust" id="computetheautodetuneofachannel"><header class="block-title"><a href="#computetheautodetuneofachannel">compute the auto detune of a channel</a></header><pre><code class="cb-content">fn detune_cents(&amp;self, ch: usize) -&gt; f32 {
+  let c = ch as i32;
+  match self.detune {
+    Detune::None =&gt; 0.0,
+    Detune::Max8 =&gt; (3 * (c % 3) + (c / 3) % 3 - 8) as f32,
+    Detune::Max14 =&gt; ((c / 4) % 4 + 3 * (c % 4) - 14) as f32,
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><h2 id="making-samples">Making samples</h2>
+<h3 id="the-mixer">The mixer</h3><p>For every output sample, the mixer visits the voices and adds their values. It walks the voice list from the last voice to the first. Most of the arithmetic is integer arithmetic with shifts.</p>
+<figure><img src="img/mixer.svg" alt="Signal chain for each voice: wave, box filter, volume, expression, envelope, pan; then the sum over all voices, master and mono, gain 0.85, and clipping."><figcaption>Figure 3. The path of one sample through the mixer.</figcaption></figure><div class="code-block language-rust" id="mixonestereosample"><header class="block-title"><a href="#mixonestereosample">mix one stereo sample</a></header><pre><code class="cb-content">fn tick(&amp;mut self) -&gt; (i32, i32) {
+  let (mut l, mut r) = (0i32, 0i32);
+  for vi in (0..self.voices.len()).rev() {
+    </code><code class="cb-reference"><a href="#skipsilentanddelayedvoices">@{skip silent and delayed voices}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#advancetheenvelopeandthedrumeffects">@{advance the envelope and the drum effects}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#scalethesampleandaddittothemix">@{scale the sample and add it to the mix}</a></code><code class="cb-content">
+  }
+  </code><code class="cb-reference"><a href="#applythemastervolumeandclip">@{apply the master volume and clip}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>A voice in its start delay only counts down.</p><div class="code-block language-rust" id="skipsilentanddelayedvoices"><header class="block-title"><a href="#skipsilentanddelayedvoices">skip silent and delayed voices</a></header><pre><code class="cb-content">if !self.voices[vi].live {
+  continue;
+}
+if self.voices[vi].delay &gt; 0 {
+  self.voices[vi].delay -= 1;
+  continue;
+}</code></pre><footer class="used-by">Used by <a href="#mixonestereosample">mix one stereo sample</a> </footer></div><p>The envelope comes first, then the drum volume ramp, the glide and the life countdown. The braces end the mutable borrow of the voice before the code calls another method.</p><div class="code-block language-rust" id="advancetheenvelopeandthedrumeffects"><header class="block-title"><a href="#advancetheenvelopeandthedrumeffects">advance the envelope and the drum effects</a></header><pre><code class="cb-content">{
+  let v = &amp;mut self.voices[vi];
+  v.age += 1;
+  </code><code class="cb-reference"><a href="#steptheenvelope">@{step the envelope}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#fadeandglideadrumvoice">@{fade and glide a drum voice}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#mixonestereosample">mix one stereo sample</a> </footer></div><p>A finished envelope frees the voice.</p><div class="code-block language-rust" id="steptheenvelope"><header class="block-title"><a href="#steptheenvelope">step the envelope</a></header><pre><code class="cb-content">if v.has_env {
+  match v.env_state {
+    EnvState::Attack =&gt; {
+      v.level = v.level.saturating_add(v.step_a);
+      if v.level &gt; ENV_MAX {
+        v.level = ENV_MAX;
+        v.env_state = EnvState::Decay;
+      }
+    }
+    EnvState::Decay =&gt; {
+      v.level -= v.step_d;
+      if !(v.level &gt;= v.sustain &amp;&amp; v.step_d != 0) {
+        v.level = v.sustain;
+        v.env_state = EnvState::Decay2;
+      }
+    }
+    EnvState::Decay2 =&gt; {
+      v.level -= v.step_d2;
+      if v.level &lt; 0 {
+        v.level = 0;
+        v.env_state = EnvState::Done;
+      }
+    }
+    EnvState::Release =&gt; {
+      v.level -= v.step_r;
+      if v.level &lt;= 0 {
+        v.level = 0;
+        v.env_state = EnvState::Done;
+      }
+    }
+    EnvState::Done =&gt; { /* needs to cut the loop below */ }
+  }
+  if v.env_state == EnvState::Done {
+    v.live = false;
+    continue;
+  }
+}</code></pre><footer class="used-by">Used by <a href="#advancetheenvelopeandthedrumeffects">advance the envelope and the drum effects</a> </footer></div><div class="code-block language-rust" id="fadeandglideadrumvoice"><header class="block-title"><a href="#fadeandglideadrumvoice">fade and glide a drum voice</a></header><pre><code class="cb-content">if v.drum {
+  v.vol += v.fade;
+  if v.vol &lt; 0 {
+    v.vol = 0;
+    if v.fade != 0 {
+      v.live = false;
+      continue;
+    }
+  }
+  v.gl_acc += v.glide;
+  if v.life &gt; 0 {
+    v.life -= 1;
+    if v.life &lt; 1 {
+      v.live = false;
+      continue;
+    }
+  }
+}</code></pre><footer class="used-by">Used by <a href="#advancetheenvelopeandthedrumeffects">advance the envelope and the drum effects</a> </footer></div><p>The sample gets the volume, the expression, the envelope and the pan.</p><div class="code-block language-rust" id="scalethesampleandaddittothemix"><header class="block-title"><a href="#scalethesampleandaddittothemix">scale the sample and add it to the mix</a></header><pre><code class="cb-content">let acc = self.gen_sample(vi);
+let v = &amp;self.voices[vi];
+let mut a = acc as i64;
+a = (a * (v.vol &gt;&gt; 16) as i64) &gt;&gt; 7;
+a = (a * v.expr as i64) &gt;&gt; 7;
+if v.has_env {
+  a = (((v.level &gt;&gt; 13) as i64) * a) &gt;&gt; 16;
+}
+let (vl, vr) = ((v.pan_l as i64 * a) &gt;&gt; 7, (v.pan_r as i64 * a) &gt;&gt; 7);
+l += vl as i32;
+r += vr as i32;</code></pre><footer class="used-by">Used by <a href="#mixonestereosample">mix one stereo sample</a> </footer></div><p>The sum gets the master volume (127, shifted by 8) and the optional mono mix, then a gain of 0.85. The result is clipped to ±32767.</p><div class="code-block language-rust" id="applythemastervolumeandclip"><header class="block-title"><a href="#applythemastervolumeandclip">apply the master volume and clip</a></header><pre><code class="cb-content">l = (l * self.master) &gt;&gt; 8;
+r = (r * self.master) &gt;&gt; 8;
+if self.mono {
+  let m = (l + r) &gt;&gt; 1;
+  l = m;
+  r = m;
+}
+let out = [(l as f64 * 0.85).trunc(), (r as f64 * 0.85).trunc()];
+(
+  out[0].clamp(-32767.0, 32767.0) as i32,
+  out[1].clamp(-32767.0, 32767.0) as i32,
+)</code></pre><footer class="used-by">Used by <a href="#mixonestereosample">mix one stereo sample</a> </footer></div><h3 id="rendering-blocks">Rendering blocks</h3><p>The <tt class="docutils literal"><span class="pre">f32</span></tt> output is in the range -1 to 1, and <tt class="docutils literal"><span class="pre">out</span></tt> must have an even length.</p><div class="code-block language-rust" id="renderfloatingpointsamples"><header class="block-title"><a href="#renderfloatingpointsamples">render floating point samples</a></header><pre><code class="cb-content">pub fn render(&amp;mut self, out: &amp;mut [f32]) {
+  for f in out.chunks_exact_mut(2) {
+    let (l, r) = self.tick();
+    f[0] = l as f32 / 32768.0;
+    f[1] = r as f32 / 32768.0;
+  }
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><h3 id="the-oscillator">The oscillator</h3><p>A wave has 32 samples. The oscillator holds each sample for 1/32 of the wave period. For high notes, one output sample covers more than one wave step. The code then <a class="reference external" href="#integratethestepsinsidethewindow">takes the average</a> over the time of the output sample, which is a box filter.</p>
+<figure><img src="img/boxfilter.svg" alt="Twelve output samples over a stepped wave whose steps are 0.717 samples long. Each output value is the average of the steps inside its sample window."><figcaption>Figure 4. Area averaging: wave 7 at key 96 and 48000 Hz, computed by the engine.</figcaption></figure><p>A step to the next wave sample also applies the changes that wait for the start of a wave cycle.</p><div class="code-block language-rust" id="stepavoicetoitsnextwavesample"><header class="block-title"><a href="#stepavoicetoitsnextwavesample">step a voice to its next wave sample</a></header><pre><code class="cb-content">fn advance(&amp;mut self, vi: usize, draw: bool) {
+  let rate = self.rate as f32;
+  let noise_val = if self.voices[vi].kind == Kind::Noise &amp;&amp; draw {
+    Some(self.rand())
+  } else {
+    None
+  };
+  let bend = self.bend_cents(self.voices[vi].ch);
+  let v = &amp;mut self.voices[vi];
+  </code><code class="cb-reference"><a href="#applypendingchangesatthestartofthewave">@{apply pending changes at the start of the wave}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#loadthenoisevalueorthewavesample">@{load the noise value or the wave sample}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>Once per cycle, at index 0, the voice takes its new expression and pan, and computes its pitch again from bend, detune, vibrato and glide. Wave voices and noise voices do this alike. The vibrato is a sine with a divisor of <tt class="docutils literal"><span class="pre">rate * 0.025</span></tt>, about 6.4 Hz.</p><div class="code-block language-rust" id="applypendingchangesatthestartofthewave"><header class="block-title"><a href="#applypendingchangesatthestartofthewave">apply pending changes at the start of the wave</a></header><pre><code class="cb-content">v.idx += 1;
+if v.idx &gt;= 32 {
+  v.idx = 0;
+}
+if v.idx == 0 {
+  if let Some(e) = v.pend_expr.take() {
+    v.expr = e;
+  }
+  if let Some(p) = v.pend_pan.take() {
+    v.pan_r = p;
+    v.pan_l = 127 - p;
+  }
+  let vib = if v.vib_start &gt;= 0 &amp;&amp; (v.age as i64) &gt; v.vib_start {
+    ((v.age as i64 - v.vib_start) as f32 / (rate * 0.025)).sin() * v.vib_depth
+  } else {
+    0.0
+  };
+  v.freq = cents_freq(v.key, bend + v.detune + vib + v.gl_acc, v.octave);
+  v.period = rate / v.freq;
+}</code></pre><footer class="used-by">Used by <a href="#stepavoicetoitsnextwavesample">step a voice to its next wave sample</a> </footer></div><p>A noise voice gets a new random value only when the caller asks for one, on the first step inside an output sample. Its period moves forward in both cases. The minimum of 0.001 stops an endless loop if a period is zero.</p><div class="code-block language-rust" id="loadthenoisevalueorthewavesample"><header class="block-title"><a href="#loadthenoisevalueorthewavesample">load the noise value or the wave sample</a></header><pre><code class="cb-content">if v.kind == Kind::Noise {
+  if let Some(n) = noise_val {
+    v.cur = n as f32;
+  }
+  v.remain = v.period.max(1e-3);
+  return;
+}
+v.cur = v.wave[v.idx as usize] as f32;
+v.remain = (v.period * 0.03125).max(1e-3);</code></pre><footer class="used-by">Used by <a href="#stepavoicetoitsnextwavesample">step a voice to its next wave sample</a> </footer></div><div class="code-block language-rust" id="averagethewaveoveroneoutputsample"><header class="block-title"><a href="#averagethewaveoveroneoutputsample">average the wave over one output sample</a></header><pre><code class="cb-content">fn gen_sample(&amp;mut self, vi: usize) -&gt; f32 {
+  </code><code class="cb-reference"><a href="#returntheheldvaluewhenthestepislong">@{return the held value when the step is long}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#takeonenewnoisevalueperoutputsample">@{take one new noise value per output sample}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#integratethestepsinsidethewindow">@{integrate the steps inside the window}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><p>This is the fast case: the current value lasts past this output sample.</p><div class="code-block language-rust" id="returntheheldvaluewhenthestepislong"><header class="block-title"><a href="#returntheheldvaluewhenthestepislong">return the held value when the step is long</a></header><pre><code class="cb-content">if self.voices[vi].remain &gt; 1.0 {
+  let v = &amp;mut self.voices[vi];
+  v.remain -= 1.0;
+  return v.cur;
+}</code></pre><footer class="used-by">Used by <a href="#averagethewaveoveroneoutputsample">average the wave over one output sample</a> </footer></div><p>Noise is not averaged. Each output sample uses one new random value, and the last one wins.</p><div class="code-block language-rust" id="takeonenewnoisevalueperoutputsample"><header class="block-title"><a href="#takeonenewnoisevalueperoutputsample">take one new noise value per output sample</a></header><pre><code class="cb-content">if self.voices[vi].kind == Kind::Noise {
+  let mut t = 1.0 - self.voices[vi].remain;
+  let mut first = true;
+  while t &gt; 0.0 {
+    self.advance(vi, first);
+    first = false;
+    t -= self.voices[vi].remain;
+  }
+  let v = &amp;mut self.voices[vi];
+  v.remain = -t;
+  return v.cur;
+}</code></pre><footer class="used-by">Used by <a href="#averagethewaveoveroneoutputsample">average the wave over one output sample</a> </footer></div><p>For a wave, the loop adds each value times the part of the window that it covers, until the window is full.</p><div class="code-block language-rust" id="integratethestepsinsidethewindow"><header class="block-title"><a href="#integratethestepsinsidethewindow">integrate the steps inside the window</a></header><pre><code class="cb-content">let mut t = 1.0f32;
+let mut acc = 0.0f32;
+loop {
+  let v = &amp;mut self.voices[vi];
+  if v.remain &gt;= t {
+    acc += v.cur * t;
+    v.remain -= t;
+    break;
+  }
+  acc += v.cur * v.remain;
+  t -= v.remain;
+  self.advance(vi, true);
+}
+acc</code></pre><footer class="used-by">Used by <a href="#averagethewaveoveroneoutputsample">average the wave over one output sample</a> </footer></div><h3 id="noise">Noise</h3><p>The noise generator is the Mersenne Twister MT19937, with the 1998 seeding.</p><div class="code-block language-rust" id="declarethemersennetwisterstate"><header class="block-title"><a href="#declarethemersennetwisterstate">declare the Mersenne Twister state</a></header><pre><code class="cb-content">struct Mt {
+  mt: [u32; 624],
+  mti: usize,
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><div class="code-block language-rust" id="implementthemersennetwister"><header class="block-title"><a href="#implementthemersennetwister">implement the Mersenne Twister</a></header><pre><code class="cb-content">impl Mt {
+  </code><code class="cb-reference"><a href="#seedthegenerator">@{seed the generator}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#producethenextnumber">@{produce the next number}</a></code><code class="cb-content">
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><p>Each word takes the top half of two steps.</p><div class="code-block language-rust" id="seedthegenerator"><header class="block-title"><a href="#seedthegenerator">seed the generator</a></header><pre><code class="cb-content">fn new() -&gt; Self {
+  let mut mt = [0u32; 624];
+  let mut seed: u32 = 0x1105;
+  for m in mt.iter_mut() {
+    *m = seed &amp; 0xffff0000;
+    seed = seed.wrapping_mul(69069).wrapping_add(1);
+    *m |= (seed &amp; 0xffff0000) &gt;&gt; 16;
+    seed = seed.wrapping_mul(69069).wrapping_add(1);
+  }
+  Mt { mt, mti: 624 }
+}</code></pre><footer class="used-by">Used by <a href="#implementthemersennetwister">implement the Mersenne Twister</a> </footer></div><p>When all 624 words are used, the generator makes 624 new ones. Each result is then &quot;tempered&quot; with four shift and mask steps.</p><div class="code-block language-rust" id="producethenextnumber"><header class="block-title"><a href="#producethenextnumber">produce the next number</a></header><pre><code class="cb-content">fn next(&amp;mut self) -&gt; u32 {
+  if self.mti &gt;= 624 {
+    let mag = |y: u32| if y &amp; 1 == 1 { 0x9908b0df } else { 0 };
+    for k in 0..624 {
+      let y = (self.mt[k] &amp; 0x80000000) | (self.mt[(k + 1) % 624] &amp; 0x7fffffff);
+      self.mt[k] = self.mt[(k + 397) % 624] ^ (y &gt;&gt; 1) ^ mag(y);
+    }
+    self.mti = 0;
+  }
+  let mut y = self.mt[self.mti];
+  self.mti += 1;
+  y ^= y &gt;&gt; 11;
+  y ^= (y &lt;&lt; 7) &amp; 0x9d2c5680;
+  y ^= (y &lt;&lt; 15) &amp; 0xefc60000;
+  y ^= y &gt;&gt; 18;
+  y
+}</code></pre><footer class="used-by">Used by <a href="#implementthemersennetwister">implement the Mersenne Twister</a> </footer></div><p>The noise value is the signed 32-bit number modulo 65535, minus 32768. The result is not centred: it goes from -98302 to 32766.</p><div class="code-block language-txt"><pre><code class="cb-content">20,000,000 calls of rand(): min = -98302, max = 32766</code></pre></div><div class="code-block language-rust" id="drawonerandomnoisevalue"><header class="block-title"><a href="#drawonerandomnoisevalue">draw one random noise value</a></header><pre><code class="cb-content">fn rand(&amp;mut self) -&gt; i32 {
+  (self.rng.next() as i32) % 65535 - 32768
+}</code></pre><footer class="used-by">Used by <a href="#implementthesynthesizer">implement the synthesizer</a> </footer></div><h3 id="the-volume-curve">The volume curve</h3><p>By default a note volume goes through a logarithmic table. The synthesizer builds it in 16.16 fixed point when it starts. The top of the table is just below 127.</p><div class="code-block language-txt"><pre><code class="cb-content">velocity  curve&gt;&gt;16  raw
+     0      0  0
+     1      0  25706
+    16      6  435001
+    32     14  929608
+    64     33  2184309
+    96     62  4122168
+   100     68  4457785
+   127    126  8322945</code></pre></div><div class="code-block language-rust" id="buildthevolumecurve"><header class="block-title"><a href="#buildthevolumecurve">build the volume curve</a></header><pre><code class="cb-content">fn volume_curve() -&gt; [i32; 128] {
+  let (c, k) = (8322945.0f64, 0.07086614173228346f64);
+  let mut t = [0i32; 128];
+  for i in 0..128 {
+    t[127 - i] = (c - c * (1.0 + i as f64 * k).log10()) as i32;
+  }
+  t
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><h2 id="writing-a-wav-file">Writing a WAV file</h2><p>A PCM WAV file here has a 44-byte header and then the samples. The header holds the RIFF size, a <tt class="docutils literal"><span class="pre">fmt ` chunk of 16 bytes with format code 1 (PCM), and the size of the `data</span></tt> chunk. All numbers are little-endian (<a class="reference external" href="https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/WAVE.html">WAVE format description</a>). The byte rate is the rate times 4, because one stereo frame has 4 bytes.</p>
+<p>The header of a file with 862800 frames at 48000 Hz:</p><div class="code-block language-txt"><pre><code class="cb-content">00000000: 5249 4646 64a9 3400 5741 5645 666d 7420  RIFFd.4.WAVEfmt
+00000010: 1000 0000 0100 0200 80bb 0000 00ee 0200  ................
+00000020: 0400 1000 6461 7461 40a9 3400      ....data@.4.</code></pre></div><div class="code-block language-rust" id="writewavfilebytes"><header class="block-title"><a href="#writewavfilebytes">write WAV file bytes</a></header><pre><code class="cb-content">pub fn wav_bytes(pcm: &amp;[i16], rate: u32) -&gt; Vec&lt;u8&gt; {
+  let n = (pcm.len() * 2) as u32;
+  let mut b = Vec::with_capacity(44 + n as usize);
+  b.extend_from_slice(b"RIFF");
+  b.extend_from_slice(&amp;(36 + n).to_le_bytes());
+  b.extend_from_slice(b"WAVEfmt ");
+  b.extend_from_slice(&amp;16u32.to_le_bytes());
+  b.extend_from_slice(&amp;1u16.to_le_bytes());
+  b.extend_from_slice(&amp;2u16.to_le_bytes());
+  b.extend_from_slice(&amp;rate.to_le_bytes());
+  b.extend_from_slice(&amp;(rate * 4).to_le_bytes());
+  b.extend_from_slice(&amp;4u16.to_le_bytes());
+  b.extend_from_slice(&amp;16u16.to_le_bytes());
+  b.extend_from_slice(b"data");
+  b.extend_from_slice(&amp;n.to_le_bytes());
+  for s in pcm {
+    b.extend_from_slice(&amp;s.to_le_bytes());
+  }
+  b
+}</code></pre><footer class="used-by">Used by <a href="#/src/lib.rs">/src/lib.rs</a> </footer></div><h2 id="the-tables">The tables</h2><p><tt class="docutils literal"><span class="pre">data.rs</span></tt> holds only constant tables and the type of a wave.</p>
+
+<h3 id="waves">Waves</h3><p>A wave has a gain, an octave shift and 32 signed bytes.</p><div class="code-block language-rust" id="declareabuilt-inwave"><header class="block-title"><a href="#declareabuilt-inwave">declare a built-in wave</a></header><pre><code class="cb-content">pub struct Wave {
+  pub gain: i32,
+  pub octave: i32,
+  pub data: [i8; 32],
+}</code></pre><footer class="used-by">Used by <a href="#/src/data.rs">/src/data.rs</a> </footer></div><figure><img src="img/waves.svg" alt="The 37 built-in waves, each drawn as 32 steps, with its number, gain and octave shift."><figcaption>Figure 5. All built-in waves, drawn from data.rs.</figcaption></figure><div class="code-block language-rust" id="listthe37built-inwaves"><header class="block-title"><a href="#listthe37built-inwaves">list the 37 built-in waves</a></header><pre><code class="cb-content">pub const WAVES: [Wave; 37] = [
+  Wave {
+    gain: 98,
+    octave: 0,
+    data: [
+      127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127,
+      127, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128,
+      -128, -128, -128, -128,
+    ],
+  },
+  Wave {
+    gain: 103,
+    octave: 0,
+    data: [
+      127, 127, 127, 127, 127, 127, 127, 127, -128, -128, -128, -128, -128, -128,
+      -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128,
+      -128, -128, -128, -128, -128,
+    ],
+  },
+  Wave {
+    gain: 109,
+    octave: 0,
+    data: [
+      127, 127, 127, 127, -128, -128, -128, -128, -128, -128, -128, -128, -128,
+      -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128,
+      -128, -128, -128, -128, -128, -128,
+    ],
+  },
+  Wave {
+    gain: 255,
+    octave: 0,
+    data: [
+      0, -16, -32, -48, -64, -80, -96, -112, -128, -112, -96, -80, -64, -48, -32,
+      -16, 0, 16, 32, 48, 64, 80, 96, 112, 127, 112, 96, 80, 64, 48, 32, 16,
+    ],
+  },
+  Wave {
+    gain: 255,
+    octave: 0,
+    data: [
+      0, 32, 64, 96, 127, 96, 64, 32, 0, -32, -64, -96, -128, -96, -64, -32, 0, 32,
+      64, 96, 127, 96, 64, 32, 0, -32, -64, -96, -128, -96, -64, -32,
+    ],
+  },
+  Wave {
+    gain: 230,
+    octave: 0,
+    data: [
+      0, 25, 49, 71, 90, 106, 117, 125, 127, 125, 117, 106, 90, 71, 49, 25, 0, -25,
+      -49, -71, -90, -106, -117, -125, -128, -125, -117, -106, -90, -71, -49, -25,
+    ],
+  },
+  Wave {
+    gain: 100,
+    octave: 0,
+    data: [
+      0, 0, 0, 0, 0, 112, 112, 0, 0, -128, -128, -128, 0, 0, 0, 0, 112, 112, 112,
+      0, -128, -128, 0, 0, 0, 0, 112, 112, 0, 0, -128, -128,
+    ],
+  },
+  Wave {
+    gain: 100,
+    octave: 0,
+    data: [
+      0, 0, 0, -128, 0, 112, 112, 112, 0, 0, 0, -128, 0, 0, 0, -128, -128, -128,
+      -128, 0, -128, -128, 0, 0, 0, 0, -128, -128, -128, 0, -128, -128,
+    ],
+  },
+  Wave {
+    gain: 130,
+    octave: 0,
+    data: [
+      -128, -128, -112, -112, -96, -96, -80, -80, -64, -64, -48, -48, -32, -32,
+      -16, -16, 0, 0, 16, 16, 32, 32, 48, 48, 64, 64, 80, 80, 96, 96, 112, 112,
+    ],
+  },
+  Wave {
+    gain: 80,
+    octave: 0,
+    data: [
+      96, 96, 96, 96, 96, 96, 96, 96, -128, -128, -128, -128, -128, -128, -128,
+      -128, 96, 96, 96, -128, -128, -128, 96, 96, 96, 96, 96, -128, -128, -128,
+      -128, -128,
+    ],
+  },
+  Wave {
+    gain: 120,
+    octave: 0,
+    data: [
+      0, 48, 80, 96, 112, 96, 80, 48, 0, -48, -80, -96, -112, -96, -80, -48, 0, 64,
+      96, 112, 96, 64, 0, -64, -96, -112, -96, -64, 0, 112, 0, -112,
+    ],
+  },
+  Wave {
+    gain: 125,
+    octave: 0,
+    data: [
+      0, 112, 80, 32, 80, 112, 48, 0, 80, 127, 96, 16, 48, 64, 0, -80, 16, 96, 0,
+      -32, -16, 0, -80, -112, -64, 16, -32, -96, -64, -16, -64, -96,
+    ],
+  },
+  Wave {
+    gain: 130,
+    octave: 0,
+    data: [
+      48, 80, 80, 48, 0, 0, 16, 64, 96, 112, 96, 48, -16, -32, -32, 0, 32, 32, 16,
+      -64, -96, -112, -96, -64, 0, 0, -48, -80, -80, -48, 0, 0,
+    ],
+  },
+  Wave {
+    gain: 140,
+    octave: 0,
+    data: [
+      -96, -112, -112, -112, -96, -96, -80, -80, -64, -64, -48, -48, -32, -32, -16,
+      -16, 0, 0, 16, 16, 32, 32, 48, 48, 64, 64, 80, 80, 96, 96, 96, 80,
+    ],
+  },
+  Wave {
+    gain: 115,
+    octave: 0,
+    data: [
+      -16, 0, 32, 48, -16, 80, 80, -16, 96, -16, 80, 80, -16, 48, 32, 16, -16, -48,
+      -16, -80, -16, -112, -16, -128, -16, -128, -16, -112, -16, -80, -16, -48,
+    ],
+  },
+  Wave {
+    gain: 100,
+    octave: -1,
+    data: [
+      112, 112, 96, -128, -112, -112, -128, -128, 64, 64, 48, -128, -112, -112,
+      -128, -128, 32, 32, 16, -128, -112, -112, -128, -128, 0, 0, -16, -128, -112,
+      -112, -128, -128,
+    ],
+  },
+  Wave {
+    gain: 240,
+    octave: 0,
+    data: [
+      16, 32, 48, 64, 80, 80, 96, 96, 96, 80, 80, 64, 48, 32, 16, 16, -48, -80,
+      -112, -128, -128, -112, -80, -48, 16, 48, 80, 96, 96, 80, 48, 16,
+    ],
+  },
+  Wave {
+    gain: 230,
+    octave: 0,
+    data: [
+      0, 16, 32, 48, 64, 80, 96, 112, 127, 112, 96, 80, 64, 48, 32, 16, 0, -32,
+      -64, -96, -128, -96, -64, -32, 0, 32, 64, 96, 127, 96, 64, 32,
+    ],
+  },
+  Wave {
+    gain: 100,
+    octave: 0,
+    data: [
+      0, 25, 49, 71, 90, 106, 117, 125, 127, 125, 117, 106, 90, 71, 49, 25, 0, -32,
+      -64, -96, -128, -96, -64, -32, 0, 32, 64, 96, 127, 96, 64, 32,
+    ],
+  },
+  Wave {
+    gain: 100,
+    octave: 0,
+    data: [
+      0, -16, -32, -48, -64, -80, -96, -112, -128, -128, -128, -128, -128, -128,
+      -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, 127, 112, 96, 80,
+      64, 48, 32, 16,
+    ],
+  },
+  Wave {
+    gain: 100,
+    octave: 0,
+    data: [
+      -128, -80, -64, 16, 26, 42, 44, 26, 0, -32, -48, -32, 34, 83, 112, 117, 112,
+      49, -22, -128, -120, -118, -116, -114, 0, 127, 117, 115, 98, 0, -64, -112,
+    ],
+  },
+  Wave {
+    gain: 140,
+    octave: 0,
+    data: [
+      0, 25, 49, 71, 90, 106, 117, 125, 127, 125, 117, 106, 90, 71, 49, 25, -128,
+      -112, -96, -80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80, 96, 112,
+    ],
+  },
+  Wave {
+    gain: 140,
+    octave: 0,
+    data: [
+      0, 78, 98, 109, 117, 122, 125, 126, 127, 126, 125, 122, 117, 109, 98, 78, 0,
+      -79, -99, -110, -118, -123, -126, -127, -128, -127, -126, -123, -118, -110,
+      -99, -79,
+    ],
+  },
+  Wave {
+    gain: 110,
+    octave: 0,
+    data: [
+      -128, -56, 32, 127, 48, -56, -128, -112, -88, -64, -32, 0, 32, 56, 80, 96,
+      112, 120, 124, 127, 124, 120, 112, 96, 80, 56, 32, 0, -32, -64, -88, -112,
+    ],
+  },
+  Wave {
+    gain: 160,
+    octave: 0,
+    data: [
+      0, 64, 127, 64, 16, 1, -22, -42, -61, -71, -81, -92, -100, -107, -113, -118,
+      -122, -125, -127, -125, -122, -118, -113, -107, -100, -92, -81, -71, -61,
+      -42, -22, -1,
+    ],
+  },
+  Wave {
+    gain: 150,
+    octave: 0,
+    data: [
+      0, 64, 127, 64, 0, -64, -1, -64, 5, -21, -42, -61, -71, -81, -92, -100, -107,
+      -113, -119, -124, -127, -124, -119, -113, -107, -100, -92, -81, -71, -61,
+      -42, -22,
+    ],
+  },
+  Wave {
+    gain: 160,
+    octave: 0,
+    data: [
+      -128, -60, -64, -64, 6, -28, 48, 26, 112, 58, 64, 64, -4, 22, -64, -112, -60,
+      -64, -64, 4, -24, 48, 24, 112, 60, 64, 64, -2, 19, -32, -96, -112,
+    ],
+  },
+  Wave {
+    gain: 130,
+    octave: 0,
+    data: [
+      0, 64, 127, 64, 1, -64, -127, -64, 1, 64, 127, 64, 1, -64, 1, 64, 1, -32, 1,
+      32, 1, -16, 1, 16, 1, -1, -1, -1, -1, 64, 64, 64,
+    ],
+  },
+  Wave {
+    gain: 90,
+    octave: 0,
+    data: [
+      0, 48, -16, 48, 64, 80, 96, 96, 112, 121, 112, 120, 64, 0, 0, 14, 112, -125,
+      96, 80, 0, 0, 0, 38, 116, -126, -124, 101, 100, -28, -109, -124,
+    ],
+  },
+  Wave {
+    gain: 100,
+    octave: 0,
+    data: [
+      -128, 0, 0, 0, 112, 112, 0, 0, -128, -128, -128, 0, 0, 0, 0, 112, 112, 112,
+      -128, 127, -128, -128, -64, 0, 32, 52, 64, 52, 32, 0, -64, -128,
+    ],
+  },
+  Wave {
+    gain: 140,
+    octave: 0,
+    data: [
+      0, 64, 127, 64, 1, -64, -127, -64, 1, 64, 127, 64, 1, -64, 1, 64, 1, -32, 1,
+      32, 1, -16, 0, 0, 0, 0, 127, 127, 127, 127, 127, 127,
+    ],
+  },
+  Wave {
+    gain: 250,
+    octave: 0,
+    data: [
+      112, 120, 112, 100, 80, 64, 32, -38, -112, -124, -112, -86, -64, -32, -16, 4,
+      32, 4, -16, -36, -64, -84, -114, -127, -112, -38, 32, 64, 80, 100, 112, 120,
+    ],
+  },
+  Wave {
+    gain: 196,
+    octave: 0,
+    data: [
+      127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127,
+      127, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ],
+  },
+  Wave {
+    gain: 120,
+    octave: 1,
+    data: [
+      0, 32, 64, 96, 127, 96, 64, 32, 0, -32, -64, -96, -128, -96, -64, -32, 0, 32,
+      64, 96, 127, 96, 64, 32, 0, -32, -64, -96, -128, -96, -64, -32,
+    ],
+  },
+  Wave {
+    gain: 110,
+    octave: 0,
+    data: [
+      0, 16, 32, 48, 64, 80, 96, 112, -128, -112, -96, -80, -64, -48, -32, -16, 0,
+      16, 32, 48, 64, 80, 96, 112, -128, -112, -96, -80, -64, -48, -32, -16,
+    ],
+  },
+  Wave {
+    gain: 115,
+    octave: 0,
+    data: [
+      0, 64, 127, 64, 1, -64, -127, -64, 1, 64, 127, 64, 1, -64, 1, 64, 1, -32, 1,
+      32, -128, -128, -128, -128, -128, -128, 127, 127, 127, 127, 127, 127,
+    ],
+  },
+  Wave {
+    gain: 145,
+    octave: -1,
+    data: [
+      -128, -86, -56, 0, 36, 64, 92, 112, 127, 106, 74, 38, 0, -48, -88, -116,
+      -128, -86, -56, 0, 36, 64, 92, 112, 127, 106, 74, 38, 0, -48, -88, -116,
+    ],
+  },
+];</code></pre><footer class="used-by">Used by <a href="#/src/data.rs">/src/data.rs</a> </footer></div><h3 id="instrument-sets">Instrument sets</h3><p>There are 8 instrument sets. The first two use many waves. Each of the other six uses one or two waves for every program.</p>
+<p>The table maps a set and a program to a wave number.</p><div class="code-block language-rust" id="mapeachprogramtoawave"><header class="block-title"><a href="#mapeachprogramtoawave">map each program to a wave</a></header><pre><code class="cb-content">pub const SETS: [[u8; 128]; 8] = [
+  [
+    5, 3, 3, 1, 10, 10, 6, 7, 2, 3, 3, 3, 3, 1, 2, 2, 12, 12, 12, 11, 0, 2, 29, 2,
+    22, 21, 22, 2, 3, 30, 30, 33, 16, 31, 17, 17, 31, 31, 18, 16, 19, 19, 13, 18, 8,
+    5, 3, 3, 8, 25, 19, 24, 22, 21, 22, 34, 9, 23, 28, 28, 9, 23, 23, 25, 24, 25, 25,
+    23, 28, 23, 1, 5, 22, 5, 5, 3, 1, 1, 3, 5, 0, 8, 1, 0, 2, 2, 0, 36, 2, 0, 0, 0,
+    2, 2, 0, 1, 2, 1, 2, 0, 0, 2, 3, 2, 7, 2, 6, 6, 2, 2, 3, 3, 1, 0, 3, 3, 3, 3, 5,
+    27, 26, 27, 29, 4, 6, 13, 27, 10,
+  ],
+  [
+    3, 3, 3, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 1, 2, 2, 3, 3, 3, 0, 0, 2, 0, 2, 3, 3, 1,
+    2, 3, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 3, 3,
+    1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 2, 3, 1, 1, 3, 3, 3, 3, 3, 1, 1, 3, 5, 0,
+    0, 1, 0, 2, 2, 0, 3, 2, 0, 0, 0, 2, 2, 0, 1, 2, 1, 2, 0, 0, 2, 3, 2, 2, 2, 2, 2,
+    2, 2, 3, 3, 1, 0, 3, 3, 3, 3, 3, 0, 0, 2, 1, 0, 3, 2, 2, 2,
+  ],
+  [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  ],
+  [
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0,
+  ],
+  [
+    12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+    12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+    12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+    12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+    12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+    12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+    12, 12, 12, 12, 12, 12, 12, 0,
+  ],
+  [
+    11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+    11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+    11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+    11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+    11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+    11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+    11, 11, 11, 11, 11, 11, 11, 0,
+  ],
+  [
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 0,
+  ],
+  [
+    32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32,
+    32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32,
+    32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32,
+    32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32,
+    32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32,
+    32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32,
+    32, 32, 32, 32, 32, 32, 32, 0,
+  ],
+];</code></pre><footer class="used-by">Used by <a href="#/src/data.rs">/src/data.rs</a> </footer></div><h3 id="envelopes">Envelopes</h3><p>Each program has five values: attack, decay, sustain level (16 bits), second decay and release. The times are in samples at 44100 Hz. All sets share this table.</p><div class="code-block language-rust" id="listtheenvelopeofeachprogram"><header class="block-title"><a href="#listtheenvelopeofeachprogram">list the envelope of each program</a></header><pre><code class="cb-content">pub const ENVS: [[u32; 5]; 128] = [
+  [0, 3649, 40647, 132300, 2205],
+  [0, 3649, 40647, 132300, 2205],
+  [0, 3649, 40647, 132300, 2205],
+  [0, 3649, 40647, 132300, 2205],
+  [0, 3649, 40647, 132300, 2205],
+  [0, 3649, 40647, 132300, 2205],
+  [0, 3649, 44647, 88200, 1764],
+  [0, 3649, 44647, 176400, 1764],
+  [0, 3649, 44647, 176400, 1764],
+  [0, 3649, 44647, 132300, 2646],
+  [0, 4410, 24647, 110250, 1764],
+  [0, 4410, 24647, 110250, 1764],
+  [0, 4410, 24647, 110250, 1764],
+  [0, 4410, 24647, 110250, 1764],
+  [0, 4410, 24647, 110250, 1764],
+  [0, 4410, 24647, 110250, 1764],
+  [882, 4410, 65535, 0, 1764],
+  [882, 4410, 65535, 0, 1764],
+  [882, 4410, 65535, 0, 1764],
+  [882, 4410, 65535, 0, 1764],
+  [882, 4410, 65535, 0, 1764],
+  [882, 4410, 65535, 0, 1764],
+  [882, 4410, 65535, 0, 1764],
+  [882, 4410, 65535, 0, 1764],
+  [0, 4649, 34647, 88200, 1985],
+  [0, 4649, 34647, 88200, 1985],
+  [0, 4649, 34647, 88200, 1985],
+  [0, 4649, 34647, 88200, 1985],
+  [0, 0, 65535, 22050, 1985],
+  [0, 1323, 54647, 264600, 882],
+  [0, 1323, 54647, 264600, 882],
+  [0, 4649, 54647, 441000, 882],
+  [0, 4649, 64647, 441000, 1323],
+  [0, 3649, 44647, 441000, 1323],
+  [0, 2649, 44647, 441000, 1323],
+  [0, 5649, 44647, 441000, 1323],
+  [0, 1649, 34647, 441000, 1323],
+  [0, 1649, 34647, 441000, 1323],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [1764, 0, 65535, 0, 1764],
+  [1764, 0, 65535, 0, 1764],
+  [1764, 0, 65535, 0, 1764],
+  [1764, 0, 65535, 0, 1764],
+  [1764, 0, 65535, 0, 1764],
+  [0, 4410, 30000, 441000, 882],
+  [0, 4410, 20000, 13230, 882],
+  [0, 4410, 20000, 13230, 882],
+  [1764, 0, 65535, 0, 882],
+  [2646, 0, 65535, 0, 882],
+  [1764, 0, 65535, 0, 1323],
+  [1764, 0, 65535, 0, 1323],
+  [1764, 0, 65535, 0, 1323],
+  [1764, 0, 65535, 0, 1323],
+  [0, 4649, 64647, 0, 1985],
+  [1764, 22050, 1000, 0, 0],
+  [441, 4649, 54647, 0, 1985],
+  [1323, 4649, 54647, 0, 1985],
+  [441, 4649, 54647, 0, 1985],
+  [441, 4649, 54647, 0, 1985],
+  [1323, 4649, 54647, 0, 1985],
+  [441, 4649, 64647, 0, 1985],
+  [441, 4649, 64647, 0, 1985],
+  [441, 4649, 64647, 0, 1985],
+  [882, 4649, 64647, 0, 1985],
+  [882, 4649, 64647, 0, 1985],
+  [882, 4649, 64647, 0, 1985],
+  [1323, 0, 65535, 0, 1985],
+  [882, 0, 65535, 0, 1985],
+  [1323, 0, 65535, 0, 1985],
+  [882, 0, 65535, 0, 1985],
+  [882, 0, 65535, 0, 1985],
+  [441, 0, 65535, 0, 1985],
+  [882, 0, 65535, 0, 1985],
+  [882, 0, 65535, 0, 1985],
+  [882, 0, 65535, 0, 1985],
+  [882, 0, 65535, 0, 1985],
+  [882, 0, 65535, 0, 1985],
+  [882, 0, 65535, 0, 1985],
+  [882, 0, 65535, 0, 1985],
+  [0, 0, 65535, 0, 65],
+  [0, 0, 65535, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 220500, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 220500, 1985],
+  [0, 4649, 64647, 132300, 1985],
+  [0, 4649, 64647, 44100, 1985],
+  [0, 4649, 64647, 44100, 1985],
+  [0, 4649, 64647, 44100, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 44100, 1985],
+  [0, 4649, 4410, 0, 1985],
+  [0, 4649, 64647, 44100, 1985],
+  [0, 4649, 64647, 22050, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 44100, 1985],
+  [0, 0, 8647, 0, 12985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 4649, 64647, 0, 1985],
+  [0, 0, 8647, 0, 12985],
+  [0, 4649, 64647, 0, 1985],
+];</code></pre><footer class="used-by">Used by <a href="#/src/data.rs">/src/data.rs</a> </footer></div><h2 id="putting-the-files-together">Putting the files together</h2><div class="code-block language-rust" id="/src/main.rs"><header class="block-title"><a href="#/src/main.rs">/src/main.rs</a></header><pre><code class="cb-content">use xscc::smf;
+use xscc::{Detune, Synth};
+
+</code><code class="cb-reference"><a href="#readthevalueafteranoption">@{read the value after an option}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#renderafilefromthecommandline">@{render a file from the command line}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#starttheprogram">@{start the program}</a></code><code class="cb-content"></code></pre></div><div class="code-block language-rust" id="/src/smf.rs"><header class="block-title"><a href="#/src/smf.rs">/src/smf.rs</a></header><pre><code class="cb-content">use crate::Synth;
+
+</code><code class="cb-reference"><a href="#declareatimedmessage">@{declare a timed message}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#declareasong">@{declare a song}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#timetheeventsinwholesamplespertick">@{time the events in whole samples per tick}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#readbig-endianandvariable-lengthnumbers">@{read big-endian and variable-length numbers}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#parseamidifile">@{parse a MIDI file}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#sendonemessagetothesynth">@{send one message to the synth}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#declaretheplayer">@{declare the player}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#implementtheplayer">@{implement the player}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#renderawholesongoffline">@{render a whole song offline}</a></code><code class="cb-content"></code></pre></div><div class="code-block language-rust" id="/src/lib.rs"><header class="block-title"><a href="#/src/lib.rs">/src/lib.rs</a></header><pre><code class="cb-content">pub mod data;
+pub mod smf;
+use data::{ENVS, SETS, WAVES};
+
+</code><code class="cb-reference"><a href="#settheengineconstants">@{set the engine constants}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#lookupthefrequencyofakey">@{look up the frequency of a key}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#bendafrequencybycents">@{bend a frequency by cents}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#buildthevolumecurve">@{build the volume curve}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#declarethemersennetwisterstate">@{declare the Mersenne Twister state}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#implementthemersennetwister">@{implement the Mersenne Twister}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#declarethevoicekindsandtheenvelopestates">@{declare the voice kinds and the envelope states}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#declareavoice">@{declare a voice}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#makeanidlevoice">@{make an idle voice}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#declareamidichannel">@{declare a MIDI channel}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#declaretheautodetunechoices">@{declare the auto detune choices}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#declarethesynth">@{declare the synth}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#implementthesynthesizer">@{implement the synthesizer}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#writewavfilebytes">@{write WAV file bytes}</a></code><code class="cb-content"></code></pre></div><div class="code-block language-rust" id="/src/data.rs"><header class="block-title"><a href="#/src/data.rs">/src/data.rs</a></header><pre><code class="cb-content"></code><code class="cb-reference"><a href="#declareabuilt-inwave">@{declare a built-in wave}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#listthe37built-inwaves">@{list the 37 built-in waves}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#mapeachprogramtoawave">@{map each program to a wave}</a></code><code class="cb-content">
+</code><code class="cb-reference"><a href="#listtheenvelopeofeachprogram">@{list the envelope of each program}</a></code><code class="cb-content"></code></pre></div><div class="code-block language-toml" id="/cargo.toml"><header class="block-title"><a href="#/cargo.toml">/Cargo.toml</a></header><pre><code class="cb-content">[package]
+name = "xscc"
+version = "0.1.0"
+edition = "2024"</code></pre></div>
+      <footer class="colophon">Generated from xscc.md</footer>
+    </main>
+    <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const root = document.documentElement
+        const dark = root.dataset.theme
+          ? root.dataset.theme === "dark"
+          : matchMedia("(prefers-color-scheme: dark)").matches
+        root.dataset.theme = dark ? "light" : "dark"
+        try { localStorage.setItem("theme", root.dataset.theme) } catch (e) {}
+      })
+      window.Prism = { manual: true }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-rust.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-toml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+    <script>
+      // highlight the code between the references; the references stay links
+      if (window.Prism.highlight) {
+        const languages = { "language-rust": "rust", "language-toml": "toml", "language-sh": "bash" }
+        for (const block of document.querySelectorAll(".code-block")) {
+          const name = languages[block.classList[1]]
+          if (!name || !Prism.languages[name]) continue
+          for (const code of block.querySelectorAll("code.cb-content"))
+            code.innerHTML = Prism.highlight(code.textContent, Prism.languages[name], name)
+        }
+      }
+    </script>
+  </body>
+</html>

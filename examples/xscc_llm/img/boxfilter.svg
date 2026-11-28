@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2430"/></marker></defs><polyline points="50.00,140.00 740.00,140.00" fill="none" stroke="#8a909a" stroke-width="0.8"/>
+<polyline points="50.00,30.00 50.00,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="107.50,30.00 107.50,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="165.00,30.00 165.00,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="222.50,30.00 222.50,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="280.00,30.00 280.00,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="337.50,30.00 337.50,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="395.00,30.00 395.00,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="452.50,30.00 452.50,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="510.00,30.00 510.00,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="567.50,30.00 567.50,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="625.00,30.00 625.00,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="682.50,30.00 682.50,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<polyline points="740.00,30.00 740.00,250.00" fill="none" stroke="#8a909a" stroke-width="0.6" stroke-dasharray="2 4"/>
+<text x="78.8" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">0</text>
+<text x="136.2" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">1</text>
+<text x="193.8" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">2</text>
+<text x="251.2" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">3</text>
+<text x="308.8" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">4</text>
+<text x="366.2" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">5</text>
+<text x="423.8" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">6</text>
+<text x="481.2" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">7</text>
+<text x="538.8" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">8</text>
+<text x="596.2" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">9</text>
+<text x="653.8" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">10</text>
+<text x="711.2" y="266.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">11</text>
+<polyline points="50.00,140.00 91.21,140.00 91.21,140.00 132.42,140.00 132.42,140.00 173.62,140.00 173.62,240.00 214.83,240.00 214.83,140.00 256.04,140.00 256.04,52.50 297.25,52.50 297.25,52.50 338.46,52.50 338.46,52.50 379.66,52.50 379.66,140.00 420.87,140.00 420.87,140.00 462.08,140.00 462.08,140.00 503.29,140.00 503.29,240.00 544.50,240.00 544.50,140.00 585.70,140.00 585.70,140.00 626.91,140.00 626.91,140.00 668.12,140.00 668.12,240.00 709.33,240.00 709.33,240.00 740.00,240.00" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<polyline points="54.00,140.00 103.50,140.00" fill="none" stroke="#b45309" stroke-width="4"/>
+<polyline points="111.50,140.00 161.00,140.00" fill="none" stroke="#b45309" stroke-width="4"/>
+<polyline points="169.00,211.67 218.50,211.67" fill="none" stroke="#b45309" stroke-width="4"/>
+<polyline points="226.50,103.54 276.00,103.54" fill="none" stroke="#b45309" stroke-width="4"/>
+<polyline points="284.00,52.50 333.50,52.50" fill="none" stroke="#b45309" stroke-width="4"/>
+<polyline points="341.50,75.84 391.00,75.84" fill="none" stroke="#b45309" stroke-width="4"/>
+<polyline points="399.00,140.00 448.50,140.00" fill="none" stroke="#b45309" stroke-width="4"/>
+<polyline points="456.50,151.67 506.00,151.67" fill="none" stroke="#b45309" stroke-width="4"/>
+<polyline points="514.00,199.99 563.50,199.99" fill="none" stroke="#b45309" stroke-width="4"/>
+<polyline points="571.50,140.00 621.00,140.00" fill="none" stroke="#b45309" stroke-width="4"/>
+<polyline points="629.00,165.01 678.50,165.01" fill="none" stroke="#b45309" stroke-width="4"/>
+<polyline points="686.50,240.00 736.00,240.00" fill="none" stroke="#b45309" stroke-width="4"/>
+<text x="44.0" y="44.0" font-family="sans-serif" font-size="10" text-anchor="end" fill="#1d2430" font-weight="normal">12800</text>
+<text x="44.0" y="144.0" font-family="sans-serif" font-size="10" text-anchor="end" fill="#1d2430" font-weight="normal">0</text>
+<text x="44.0" y="244.0" font-family="sans-serif" font-size="10" text-anchor="end" fill="#1d2430" font-weight="normal">-12800</text>
+<text x="395.0" y="285.0" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#1d2430" font-weight="normal">output sample number (48000 Hz)</text>
+<polyline points="220.00,14.00 250.00,14.00" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<text x="256.0" y="18.0" font-family="sans-serif" font-size="12" text-anchor="start" fill="#1d2430" font-weight="normal">held wave steps, 0.717 samples each</text>
+<polyline points="520.00,14.00 550.00,14.00" fill="none" stroke="#b45309" stroke-width="4"/>
+<text x="556.0" y="18.0" font-family="sans-serif" font-size="12" text-anchor="start" fill="#1d2430" font-weight="normal">output of gen_sample</text></svg>
