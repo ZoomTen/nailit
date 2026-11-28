@@ -26,34 +26,22 @@ cargo run --release -- --render song.mid song.wav
 
 ### Two ways to start
 
-`--render` writes a WAV file. `--help`, or a command line without `--render`, prints the options.
+`--render` writes a WAV file. `--help`, or a command line without `--render`, prints the options. The program reads its own arguments and uses no option parser: the help text is the whole interface. A render error goes to standard error with exit code 1, so a script can see the failure.
 
-```rust start the program
+```rust function main()
 fn main() {
   let args: Vec<String> = std::env::args().skip(1).collect();
-  @{print the help}
-  @{render or report the error}
-}
-```
-
-The program reads its own arguments and uses no option parser. The help text is the whole interface:
-
-```rust print the help
-if args.iter().any(|a| a == "--help") || !args.iter().any(|a| a == "--render") {
-  println!(
-    "xscc --render <in.mid> <out.wav> [--rate N (default 48000)] \
-     [--set 0-7] [--mono] [--linear] [--detune none|8|14]"
-  );
-  return;
-}
-```
-
-A render error goes to standard error with exit code 1, so a script can see the failure.
-
-```rust render or report the error
-if let Err(e) = cli_render(&args) {
-  eprintln!("{e}");
-  std::process::exit(1);
+  if args.iter().any(|arg| arg == "--help") || !args.iter().any(|arg| arg == "--render") {
+    println!(
+      "xscc --render <in.mid> <out.wav> [--rate N (default 48000)] \
+       [--set 0-7] [--mono] [--linear] [--detune none|8|14]"
+    );
+    return;
+  }
+  if let Err(e) = cli_render(&args) {
+    eprintln!("{e}");
+    std::process::exit(1);
+  }
 }
 ```
 
@@ -61,10 +49,10 @@ if let Err(e) = cli_render(&args) {
 
 An option such as `--rate 44100` takes the argument after it. This small function finds it.
 
-```rust read the value after an option
+```rust function arg_val(args, name)
 fn arg_val(args: &[String], name: &str) -> Option<String> {
   args.iter()
-    .position(|a| a == name)
+    .position(|arg| arg == name)
     .and_then(|i| args.get(i + 1))
     .cloned()
 }
@@ -74,60 +62,44 @@ fn arg_val(args: &[String], name: &str) -> Option<String> {
 
 The render needs no thread and no audio device.
 
-```rust render a file from the command line
+The input and output names follow `--render`. The `unwrap` is safe because [the entry point](#functionmain()) calls this function only when `--render` is present. An option with a value that does not parse is ignored, and the default stays. The render adds a tail of 2 seconds after the last event, so the last notes can fade (see [render a whole song offline](#functionrendersong(song,synth,tail))).
+
+```rust function cli_render(args)
 fn cli_render(args: &[String]) -> Result<(), String> {
-  @{read the input and output names}
-  @{set up the synth from the options}
-  @{render and write the WAV file}
+  let i = args.iter().position(|arg| arg == "--render").unwrap();
+  let (inp, out) = (
+    args.get(i + 1)
+      .ok_or("usage: --render <in.mid> <out.wav>")?,
+    args.get(i + 2).ok_or("missing output file")?,
+  );
+  let song = smf::parse(&std::fs::read(inp).map_err(|e| e.to_string())?)?;
+  let rate: u32 = arg_val(args, "--rate")
+    .and_then(|value| value.parse().ok())
+    .unwrap_or(48000);
+  let mut synth = Synth::new(rate);
+  if let Some(value) = arg_val(args, "--set").and_then(|value| value.parse().ok()) {
+    synth.set_instrument_set(value);
+  }
+  if args.iter().any(|arg| arg == "--mono") {
+    synth.set_mono(true);
+  }
+  if args.iter().any(|arg| arg == "--linear") {
+    synth.linear_volume = true;
+  }
+  match arg_val(args, "--detune").as_deref() {
+    Some("none") => synth.detune = Detune::None,
+    Some("8") => synth.detune = Detune::Max8,
+    Some("14") => synth.detune = Detune::Max14,
+    _ => {}
+  }
+  let pcm = smf::render_song(&song, &mut synth, 2.0);
+  std::fs::write(out, xscc::wav_bytes(&pcm, rate)).map_err(|e| e.to_string())?;
+  println!(
+    "wrote {out}: {:.1} s at {rate} Hz",
+    pcm.len() as f64 / 2.0 / rate as f64
+  );
+  Ok(())
 }
-```
-
-The input and output names follow `--render`. The `unwrap` is safe because [the entry point](#printthehelp) calls this function only when `--render` is present.
-
-```rust read the input and output names
-let i = args.iter().position(|a| a == "--render").unwrap();
-let (inp, out) = (
-  args.get(i + 1)
-    .ok_or("usage: --render <in.mid> <out.wav>")?,
-  args.get(i + 2).ok_or("missing output file")?,
-);
-let song = smf::parse(&std::fs::read(inp).map_err(|e| e.to_string())?)?;
-```
-
-An option with a value that does not parse is ignored, and the default stays.
-
-```rust set up the synth from the options
-let rate: u32 = arg_val(args, "--rate")
-  .and_then(|v| v.parse().ok())
-  .unwrap_or(48000);
-let mut s = Synth::new(rate);
-if let Some(v) = arg_val(args, "--set").and_then(|v| v.parse().ok()) {
-  s.set_instrument_set(v);
-}
-if args.iter().any(|a| a == "--mono") {
-  s.set_mono(true);
-}
-if args.iter().any(|a| a == "--linear") {
-  s.linear_volume = true;
-}
-match arg_val(args, "--detune").as_deref() {
-  Some("none") => s.detune = Detune::None,
-  Some("8") => s.detune = Detune::Max8,
-  Some("14") => s.detune = Detune::Max14,
-  _ => {}
-}
-```
-
-The render adds a tail of 2 seconds after the last event, so the last notes can fade (see [render a whole song offline](#renderawholesongoffline)).
-
-```rust render and write the WAV file
-let pcm = smf::render_song(&song, &mut s, 2.0);
-std::fs::write(out, xscc::wav_bytes(&pcm, rate)).map_err(|e| e.to_string())?;
-println!(
-  "wrote {out}: {:.1} s at {rate} Hz",
-  pcm.len() as f64 / 2.0 / rate as f64
-);
-Ok(())
 ```
 
 ## Reading a MIDI file
@@ -144,8 +116,8 @@ pub enum Msg {
   Short {
     port: u8,
     status: u8,
-    d1: u8,
-    d2: u8,
+    data1: u8,
+    data2: u8,
   },
   Sysex(Vec<u8>),
 }
@@ -158,7 +130,7 @@ pub struct TimedMsg {
 }
 ```
 
-The song keeps the tempo map, because the player [computes its own times](#timetheeventsinwholesamplespertick) for each sample rate.
+The song keeps the tempo map, because the player [computes its own times](#functionsong::timesforrate(rate)) for each sample rate.
 
 ```rust declare a song
 #[derive(Clone, Debug)]
@@ -171,27 +143,34 @@ pub struct Song {
 
 ### Numbers in the file
 
-Numbers in a MIDI file have the most significant byte first. Times between events use a variable-length quantity: 7 bits in each byte, and the top bit means "more bytes follow" ([MIDI file structure](https://ccrma.stanford.edu/~craig/14q/midifile/MidiFileFormat.html)). `vlq` reads at most 4 bytes, and returns `None` for a longer or cut value, so bad input cannot loop.
+Numbers in a MIDI file have the most significant byte first.
 
-```rust read big-endian and variable-length numbers
-fn be16(b: &[u8]) -> usize {
-  ((b[0] as usize) << 8) | b[1] as usize
+```rust function be16(bytes)
+fn be16(bytes: &[u8]) -> usize {
+  ((bytes[0] as usize) << 8) | bytes[1] as usize
 }
-fn be32(b: &[u8]) -> usize {
-  ((b[0] as usize) << 24)
-    | ((b[1] as usize) << 16)
-    | ((b[2] as usize) << 8)
-    | b[3] as usize
-}
+```
 
-fn vlq(d: &[u8], p: &mut usize) -> Option<u64> {
-  let mut v = 0u64;
+```rust function be32(bytes)
+fn be32(bytes: &[u8]) -> usize {
+  ((bytes[0] as usize) << 24)
+    | ((bytes[1] as usize) << 16)
+    | ((bytes[2] as usize) << 8)
+    | bytes[3] as usize
+}
+```
+
+Times between events use a variable-length quantity: 7 bits in each byte, and the top bit means "more bytes follow" ([MIDI file structure](https://ccrma.stanford.edu/~craig/14q/midifile/MidiFileFormat.html)). `vlq` reads at most 4 bytes, and returns `None` for a longer or cut value, so bad input cannot loop.
+
+```rust function vlq(data, pos)
+fn vlq(data: &[u8], pos: &mut usize) -> Option<u64> {
+  let mut value = 0u64;
   for _ in 0..4 {
-    let b = *d.get(*p)?;
-    *p += 1;
-    v = (v << 7) | (b & 0x7f) as u64;
+    let b = *data.get(*pos)?;
+    *pos += 1;
+    value = (value << 7) | (b & 0x7f) as u64;
     if b & 0x80 == 0 {
-      return Some(v);
+      return Some(value);
     }
   }
   None
@@ -202,76 +181,81 @@ fn vlq(d: &[u8], p: &mut usize) -> Option<u64> {
 
 The parser accepts a `.mid` or `.smf` file. It also accepts an RMI file (wrapped in RIFF) and a file with a MacBinary prefix, because it searches for the `MThd` header and does not expect it at byte 0.
 
-```rust parse a MIDI file
+The default tempo is 500000 microseconds per beat, which is 120 beats per minute ([MIDI file specification](https://foldoc.org/pub/misc/midi_file_spec)). `order` numbers the events as they appear in the file. All tracks go into one list. The sort key is the tick and then the file order, so events at the same tick keep their order.
+
+```rust function parse(data)
 pub fn parse(data: &[u8]) -> Result<Song, String> {
-  @{find the header and read it}
-  @{set up the event list and the tempo map}
-  @{read every track chunk}
-  @{put events and tempos in time order}
-  @{turn ticks into seconds}
-  @{return the song}
+  @{find the header and read it into `midi`, `ntrk` and `tpb`}
+  let mut offset = 8 + be32(&midi[4..]);
+  let mut raw: Vec<(u64, usize, Msg)> = vec![]; // tick, order, msg
+  let mut tempos: Vec<(u64, f64)> = vec![(0, 500000.0)];
+  let mut order = 0;
+  for _ in 0..ntrk {
+    @{skip chunks that are not tracks and find `end`}
+    @{read the events of one track into `raw` and `tempos`}
+    offset = end;
+  }
+  raw.sort_by_key(|entry| (entry.0, entry.1));
+  tempos.sort_by_key(|tempo| tempo.0);
+  @{define `secs` to turn ticks into seconds}
+  let events: Vec<TimedMsg> = raw
+    .into_iter()
+    .map(|(tick, _, msg)| TimedMsg {
+      time: secs(tick),
+      tick,
+      msg,
+    })
+    .collect();
+  Ok(Song {
+    events,
+    ticks_per_beat: tpb,
+    tempos,
+  })
 }
 ```
 
 The header gives the number of tracks and the time division. If the top bit of the division is set, the file uses SMPTE time ([MIDI file format](https://www.personal.kent.edu/~sbirch/Music_Production/MP-II/MIDI/midi_file_format.htm)). The parser does not support that form, and uses 480 ticks per beat.
 
-```rust find the header and read it
+```rust find the header and read it into `midi`, `ntrk` and `tpb`
 let start = data
   .windows(4)
-  .position(|w| w == b"MThd")
+  .position(|window| window == b"MThd")
   .ok_or("not a MIDI file (no MThd)")?;
-let d = &data[start..];
-if d.len() < 14 {
+let midi = &data[start..];
+if midi.len() < 14 {
   return Err("truncated header".into());
 }
-let ntrk = be16(&d[10..]);
-let div = be16(&d[12..]);
+let ntrk = be16(&midi[10..]);
+let div = be16(&midi[12..]);
 let tpb = if div & 0x8000 != 0 { 480 } else { div.max(1) } as u32;
-```
-
-The default tempo is 500000 microseconds per beat, which is 120 beats per minute ([MIDI file specification](https://foldoc.org/pub/misc/midi_file_spec)). `order` numbers the events as they appear in the file.
-
-```rust set up the event list and the tempo map
-let mut p = 8 + be32(&d[4..]);
-let mut raw: Vec<(u64, usize, Msg)> = vec![]; // tick, order, msg
-let mut tempos: Vec<(u64, f64)> = vec![(0, 500000.0)];
-let mut order = 0;
-```
-
-```rust read every track chunk
-for _ in 0..ntrk {
-  @{skip chunks that are not tracks}
-  @{read the events of one track}
-  p = end;
-}
 ```
 
 A reader must skip chunk types that it does not know ([MIDI file specification](https://foldoc.org/pub/misc/midi_file_spec)). The `min` keeps a wrong length from reading past the data.
 
-```rust skip chunks that are not tracks
-if p + 8 > d.len() {
+```rust skip chunks that are not tracks and find `end`
+if offset + 8 > midi.len() {
   break;
 }
-let len = be32(&d[p + 4..]);
-let id = &d[p..p + 4];
-let end = (p + 8 + len).min(d.len());
+let len = be32(&midi[offset + 4..]);
+let id = &midi[offset..offset + 4];
+let end = (offset + 8 + len).min(midi.len());
 if id != b"MTrk" {
-  p = end;
+  offset = end;
   continue;
 }
 ```
 
 The tick, the running status and the port start again in each track.
 
-```rust read the events of one track
-let mut q = p + 8;
+```rust read the events of one track into `raw` and `tempos`
+let mut cursor = offset + 8;
 let (mut tick, mut running, mut port) = (0u64, 0u8, 0u8);
-while q < end {
-  @{read the delta time and the status byte}
+while cursor < end {
+  @{read the delta time and the `status` byte}
   match status {
-    @{read a meta event}
-    @{read a system exclusive event}
-    @{read a channel message}
+    @{read a meta event into `tempos` and `port`}
+    @{read a system exclusive event into `raw`}
+    @{read a channel message into `raw`}
     _ => break,
   }
 }
@@ -281,12 +265,14 @@ A MIDI stream can omit a status byte that equals the one before. This is "runnin
 
 The same source says that a meta event or SysEx event cancels running status. This parser keeps it. A correct file gives the same result either way.
 
-```rust read the delta time and the status byte
-let Some(dt) = vlq(d, &mut q) else { break };
-tick += dt;
-let Some(&b) = d.get(q) else { break };
+```rust read the delta time and the `status` byte
+let Some(delta) = vlq(midi, &mut cursor) else {
+  break;
+};
+tick += delta;
+let Some(&b) = midi.get(cursor) else { break };
 let status = if b & 0x80 != 0 {
-  q += 1;
+  cursor += 1;
   b
 } else {
   running
@@ -296,17 +282,19 @@ order += 1;
 
 The parser uses three meta events. `FF 51 03` sets the tempo and `FF 2F 00` ends the track ([MIDI file format](https://www.personal.kent.edu/~sbirch/Music_Production/MP-II/MIDI/midi_file_format.htm)). `FF 21 01` selects a port for the track, so that a file can use more than 16 channels ([multi-port files](https://spessasus.github.io/spessasynth_core/extra/about-multi-port)). The older reference above does not list this event.
 
-```rust read a meta event
+```rust read a meta event into `tempos` and `port`
 0xff => {
-  let Some(&ty) = d.get(q) else { break };
-  q += 1;
-  let Some(l) = vlq(d, &mut q) else { break };
-  let l = l as usize;
-  if q + l > end {
+  let Some(&kind) = midi.get(cursor) else { break };
+  cursor += 1;
+  let Some(size) = vlq(midi, &mut cursor) else {
+    break;
+  };
+  let length = size as usize;
+  if cursor + length > end {
     break;
   }
-  let body = &d[q..q + l];
-  if ty == 0x51 && l == 3 {
+  let body = &midi[cursor..cursor + length];
+  if kind == 0x51 && length == 3 {
     tempos.push((
       tick,
       ((body[0] as f64) * 65536.0
@@ -315,11 +303,11 @@ The parser uses three meta events. `FF 51 03` sets the tempo and `FF 2F 00` ends
         .max(1.0),
     ));
   }
-  if ty == 0x21 && l == 1 {
+  if kind == 0x21 && length == 1 {
     port = body[0] & 1;
   }
-  q += l;
-  if ty == 0x2f {
+  cursor += length;
+  if kind == 0x2f {
     break;
   }
 }
@@ -327,88 +315,68 @@ The parser uses three meta events. `FF 51 03` sets the tempo and `FF 2F 00` ends
 
 The parser keeps `F0` SysEx events, and puts the `F0` back in front of the data. It skips `F7` escape events.
 
-```rust read a system exclusive event
+```rust read a system exclusive event into `raw`
 0xf0 | 0xf7 => {
-  let Some(l) = vlq(d, &mut q) else { break };
-  let l = l as usize;
-  if q + l > end {
+  let Some(size) = vlq(midi, &mut cursor) else {
+    break;
+  };
+  let length = size as usize;
+  if cursor + length > end {
     break;
   }
   if status == 0xf0 {
-    let mut v = vec![0xf0];
-    v.extend_from_slice(&d[q..q + l]);
-    raw.push((tick, order, Msg::Sysex(v)));
+    let mut bytes = vec![0xf0];
+    bytes.extend_from_slice(&midi[cursor..cursor + length]);
+    raw.push((tick, order, Msg::Sysex(bytes)));
   }
-  q += l;
+  cursor += length;
 }
 ```
 
 Program change (`C0`) and channel pressure (`D0`) have one data byte. All other channel messages have two. Any other status byte ends the track.
 
-```rust read a channel message
+```rust read a channel message into `raw`
 0x80..=0xef => {
   running = status;
-  let n = if matches!(status & 0xf0, 0xc0 | 0xd0) {
+  let count = if matches!(status & 0xf0, 0xc0 | 0xd0) {
     1
   } else {
     2
   };
-  if q + n > end {
+  if cursor + count > end {
     break;
   }
-  let (d1, d2) = (d[q], if n == 2 { d[q + 1] } else { 0 });
-  q += n;
+  let (data1, data2) =
+    (midi[cursor], if count == 2 { midi[cursor + 1] } else { 0 });
+  cursor += count;
   raw.push((
     tick,
     order,
     Msg::Short {
       port,
       status,
-      d1: d1 & 0x7f,
-      d2: d2 & 0x7f,
+      data1: data1 & 0x7f,
+      data2: data2 & 0x7f,
     },
   ));
 }
 ```
 
-All tracks go into one list. The sort key is the tick and then the file order, so events at the same tick keep their order.
-
-```rust put events and tempos in time order
-raw.sort_by_key(|e| (e.0, e.1));
-tempos.sort_by_key(|t| t.0);
-```
-
 To turn a tick into seconds, the closure walks the tempo map and adds each piece. A later tempo at the same tick wins.
 
-```rust turn ticks into seconds
+```rust define `secs` to turn ticks into seconds
 let secs = |tick: u64| -> f64 {
-  let (mut t, mut last, mut us) = (0.0, 0u64, 500000.0);
-  for &(tt, u) in &tempos {
-    if tt > tick {
+  let (mut time, mut last, mut micros) = (0.0, 0u64, 500000.0);
+  for &(change, tempo) in &tempos {
+    if change > tick {
       break;
     }
-    t += (tt - last) as f64 * us / 1e6 / tpb as f64;
-    last = tt;
-    us = u;
+    time += (change - last) as f64 * micros / 1e6 / tpb as f64;
+    last = change;
+    micros = tempo;
   }
-  t + (tick - last) as f64 * us / 1e6 / tpb as f64
+  time + (tick - last) as f64 * micros / 1e6 / tpb as f64
 };
-```
-
-```rust return the song
-let events: Vec<TimedMsg> = raw
-  .into_iter()
-  .map(|(t, _, m)| TimedMsg {
-    time: secs(t),
-    tick: t,
-    msg: m,
-  })
-  .collect();
-Ok(Song {
-  events,
-  ticks_per_beat: tpb,
-  tempos,
-})
 ```
 
 This is a small complete file, with format 0, one track, 96 ticks per beat and one note of one beat:
@@ -424,24 +392,24 @@ And this is what `parse` returns for it. The tempo map has two entries at tick 0
 ```txt
 ticks_per_beat = 96
 tempos = [(0, 500000.0), (0, 500000.0)]
-TimedMsg { time: 0.0, tick: 0, msg: Short { port: 0, status: 144, d1: 60, d2: 100 } }
-TimedMsg { time: 0.5, tick: 96, msg: Short { port: 0, status: 128, d1: 60, d2: 0 } }
+TimedMsg { time: 0.0, tick: 0, msg: Short { port: 0, status: 144, data1: 60, data2: 100 } }
+TimedMsg { time: 0.5, tick: 96, msg: Short { port: 0, status: 128, data1: 60, data2: 0 } }
 ```
 
 ## Playing a song
 
 ### One message
 
-```rust send one message to the synth
-fn apply(s: &mut Synth, m: &Msg) {
-  match m {
+```rust function apply(synth, msg)
+fn apply(synth: &mut Synth, msg: &Msg) {
+  match msg {
     Msg::Short {
       port,
       status,
-      d1,
-      d2,
-    } => s.short_msg(*port as usize, *status, *d1, *d2),
-    Msg::Sysex(v) => s.sysex(v),
+      data1,
+      data2,
+    } => synth.short_msg(*port as usize, *status, *data1, *data2),
+    Msg::Sysex(bytes) => synth.sysex(bytes),
   }
 }
 ```
@@ -463,16 +431,16 @@ pub struct Player {
 
 ```rust implement the player
 impl Player {
-  @{create a player}
-  @{compute event times for the current rate}
-  @{tell when the song is over}
-  @{fill an audio buffer}
+  @{function Player::new(song)}
+  @{function Player::ensure_times(rate)}
+  @{function Player::finished()}
+  @{function Player::render(synth, out)}
 }
 ```
 
-A new player does not play. The [offline render](#renderawholesongoffline) sets `playing`.
+A new player does not play. The [offline render](#functionrendersong(song,synth,tail)) sets `playing`.
 
-```rust create a player
+```rust function Player::new(song)
 pub fn new(song: Song) -> Self {
   Player {
     song,
@@ -487,7 +455,7 @@ pub fn new(song: Song) -> Self {
 
 The times depend on the rate, so the player computes them again after a rate change.
 
-```rust compute event times for the current rate
+```rust function Player::ensure_times(rate)
 fn ensure_times(&mut self, rate: u32) {
   if self.times_rate != rate || self.times.len() != self.song.events.len() {
     self.times = self.song.times_for_rate(rate);
@@ -498,7 +466,7 @@ fn ensure_times(&mut self, rate: u32) {
 
 A song is over one second after its last event.
 
-```rust tell when the song is over
+```rust function Player::finished()
 pub fn finished(&self) -> bool {
   self.time >= self.times.last().copied().unwrap_or(0.0) + 1.0
 }
@@ -510,102 +478,82 @@ The player does not use exact time. It gives each MIDI tick a whole number of ou
 
 The effect depends on the rate. At 480 ticks per beat and 120 beats per minute, 48000 Hz gives exactly 50 samples per tick. 44100 Hz gives 45.94, cut to 45.
 
-```rust time the events in whole samples per tick
+The walk starts at tick 0 with the default tempo of 500000 microseconds per beat. `samples` counts the output samples up to `last`, the tick of the last tempo change. `cur` is the samples per tick since then, and `index` is the next tempo change to apply.
+
+```rust function Song::times_for_rate(rate)
 impl Song {
   pub fn times_for_rate(&self, rate: u32) -> Vec<f64> {
-    @{set up the tempo walk}
-    for e in &self.events {
-      @{add the tempo changes before the event}
-      @{convert the event tick to seconds}
+    let tpb = self.ticks_per_beat.max(1) as f64;
+    let spt = |micros: f64| (rate as f64 * micros / 1e6 / tpb).floor().max(1.0);
+    let mut out = Vec::with_capacity(self.events.len());
+    let (mut samples, mut last, mut index, mut cur) =
+      (0.0f64, 0u64, 0usize, spt(500000.0));
+    for event in &self.events {
+      @{apply the tempo changes that come before the event}
+      @{push the time of the event}
     }
     out
   }
 }
 ```
 
-The walk starts at tick 0 with the default tempo of 500000 microseconds per beat. `samples` counts the output samples up to `last`, the tick of the last tempo change. `cur` is the samples per tick since then, and `ti` is the next tempo change to apply.
-
-```rust set up the tempo walk
-let tpb = self.ticks_per_beat.max(1) as f64;
-let spt = |us: f64| (rate as f64 * us / 1e6 / tpb).floor().max(1.0);
-let mut out = Vec::with_capacity(self.events.len());
-let (mut samples, mut last, mut ti, mut cur) =
-  (0.0f64, 0u64, 0usize, spt(500000.0));
-```
-
 Before an event, the walk applies every tempo change at or before its tick. It adds the samples of the stretch that just ended, then switches to the new tempo.
 
-```rust add the tempo changes before the event
-while ti < self.tempos.len() && self.tempos[ti].0 <= e.tick {
-  samples += (self.tempos[ti].0 - last) as f64 * cur;
-  last = self.tempos[ti].0;
-  cur = spt(self.tempos[ti].1);
-  ti += 1;
+```rust apply the tempo changes that come before the event
+while index < self.tempos.len() && self.tempos[index].0 <= event.tick {
+  samples += (self.tempos[index].0 - last) as f64 * cur;
+  last = self.tempos[index].0;
+  cur = spt(self.tempos[index].1);
+  index += 1;
 }
 ```
 
 The event time is the samples so far, plus the ticks since the last tempo change at the current rate, divided by the sample rate.
 
-```rust convert the event tick to seconds
-out.push((samples + (e.tick - last) as f64 * cur) / rate as f64);
+```rust push the time of the event
+out.push((samples + (event.tick - last) as f64 * cur) / rate as f64);
 ```
 
 ### Filling a buffer
 
 The caller asks for a block of any length. Events can fall inside the block. So the player renders up to the next event, sends it, and continues.
 
-```rust fill an audio buffer
-pub fn render(&mut self, s: &mut Synth, out: &mut [f32]) {
-  @{keep the synth sounding while stopped}
-  @{prepare the frame counters}
-  while done < total {
-    @{send the events that are due}
-    @{render up to the next event}
-    @{stop at the end}
+When the player does not play, it sends no events, but it still renders the synthesizer. So release tails can finish after [the offline render](#functionrendersong(song,synth,tail)) stops the player. The `fill(0.0)` and the empty `for` loop have no effect, because `render` writes the whole buffer.
+
+```rust function Player::render(synth, out)
+pub fn render(&mut self, synth: &mut Synth, out: &mut [f32]) {
+  if !self.playing {
+    out.fill(0.0);
+    for _ in 0..0 {}
+    synth.render(out);
+    return;
   }
-}
-```
-
-When the player does not play, it sends no events, but it still renders the synthesizer. So release tails can finish after [the offline render](#renderawholesongoffline) stops the player. The `fill(0.0)` and the empty `for` loop have no effect, because `render` writes the whole buffer.
-
-```rust keep the synth sounding while stopped
-if !self.playing {
-  out.fill(0.0);
-  for _ in 0..0 {}
-  s.render(out);
-  return;
-}
-```
-
-```rust prepare the frame counters
-let rate = s.sample_rate() as f64;
-self.ensure_times(s.sample_rate());
-let mut done = 0usize; // frames
-let total = out.len() / 2;
-```
-
-```rust send the events that are due
-while self.pos < self.song.events.len() && self.times[self.pos] <= self.time {
-  let e = self.song.events[self.pos].msg.clone();
-  apply(s, &e);
-  self.pos += 1;
+  let rate = synth.sample_rate() as f64;
+  self.ensure_times(synth.sample_rate());
+  let mut done = 0usize; // frames
+  let total = out.len() / 2;
+  while done < total {
+    @{render one span of frames up to the next event}
+  }
 }
 ```
 
 The distance to the next event in seconds gives the number of frames. At least one frame renders, so the loop always moves forward.
 
-```rust render up to the next event
-let mut n = total - done;
-if self.pos < self.song.events.len() {
-  let dt = self.times[self.pos] - self.time;
-  n = n.min(((dt * rate).ceil() as usize).max(1));
+```rust render one span of frames up to the next event
+while self.pos < self.song.events.len() && self.times[self.pos] <= self.time {
+  let event = self.song.events[self.pos].msg.clone();
+  apply(synth, &event);
+  self.pos += 1;
 }
-s.render(&mut out[done * 2..(done + n) * 2]);
-done += n;
-self.time += n as f64 / rate;
-```
-
-```rust stop at the end
+let mut span = total - done;
+if self.pos < self.song.events.len() {
+  let gap = self.times[self.pos] - self.time;
+  span = span.min(((gap * rate).ceil() as usize).max(1));
+}
+synth.render(&mut out[done * 2..(done + span) * 2]);
+done += span;
+self.time += span as f64 / rate;
 if self.finished() && self.pos >= self.song.events.len() {
   self.playing = false;
 }
@@ -615,25 +563,25 @@ if self.finished() && self.pos >= self.song.events.len() {
 
 The offline render runs the player and stops after the last event plus a tail. It renders in blocks of 1024 frames and cuts the extra samples at the end.
 
-```rust render a whole song offline
-pub fn render_song(song: &Song, s: &mut Synth, tail: f64) -> Vec<i16> {
-  let mut p = Player::new(song.clone());
-  p.playing = true;
-  s.reset();
+```rust function render_song(song, synth, tail)
+pub fn render_song(song: &Song, synth: &mut Synth, tail: f64) -> Vec<i16> {
+  let mut player = Player::new(song.clone());
+  player.playing = true;
+  synth.reset();
   let frames = ((song
-    .times_for_rate(s.sample_rate())
+    .times_for_rate(synth.sample_rate())
     .last()
     .copied()
     .unwrap_or(0.0)
     + tail)
-    * s.sample_rate() as f64) as usize;
+    * synth.sample_rate() as f64) as usize;
   let mut out = Vec::with_capacity(frames * 2);
   let mut buf = vec![0f32; 2048];
   while out.len() < frames * 2 {
-    p.render(s, &mut buf);
+    player.render(synth, &mut buf);
     out.extend(
       buf.iter()
-        .map(|x| (x * 32768.0).clamp(-32768.0, 32767.0) as i16),
+        .map(|sample| (sample * 32768.0).clamp(-32768.0, 32767.0) as i16),
     );
   }
   out.truncate(frames * 2);
@@ -707,11 +655,11 @@ struct Voice {
 }
 ```
 
-`live` says that the mixer must process the voice. `ch` and `key` let a note off find it.
+`live` says that the mixer must process the voice. `channel` and `key` let a note off find it.
 
 ```rust name the note that owns the voice
 live: bool,
-ch: usize,
+channel: usize,
 key: i32,
 kind: Kind,
 ```
@@ -765,7 +713,7 @@ step_r: i32,
 rel_samples: u32,
 ```
 
-`gate` is true while the key is down. `seq` is the age order of notes, for [voice stealing](#stealavoicewhenallarebusy).
+`gate` is true while the key is down. `seq` is the age order of notes, for [voice stealing](#functionsynth::alloc()).
 
 ```rust store the note flags and pending changes
 gate: bool,
@@ -776,12 +724,12 @@ pend_pan: Option<i32>,
 seq: u64,
 ```
 
-```rust make an idle voice
+```rust function Voice::idle()
 impl Voice {
   fn idle() -> Self {
     Voice {
       live: false,
-      ch: 0,
+      channel: 0,
       key: 0,
       kind: Kind::Wave,
       wave: [0; 32],
@@ -870,7 +818,7 @@ pub enum Detune {
 
 ### The state of the synthesizer
 
-`linear_volume` replaces the logarithmic volume curve with a linear one. SCC mode always [uses a linear volume](#usetheuserwaveofsccmode).
+`linear_volume` replaces the logarithmic volume curve with a linear one. SCC mode always [uses a linear volume](#usetheuserwaveofsccmodein`voice`).
 
 ```rust declare the synth
 pub struct Synth {
@@ -884,7 +832,7 @@ pub struct Synth {
   mono: bool,
   master: i32,
   seq: u64,
-  rng: Mt,
+  rng: Twister,
   next_voice: usize,
   delay_counter: u32, // rolling attack delay
   scc_mode: bool,
@@ -896,35 +844,37 @@ All methods of the synthesizer are in one `impl` block. The sections below expla
 
 ```rust implement the synthesizer
 impl Synth {
-  @{create a synth}
-  @{read and change the settings}
-  @{reset voices and channels}
-  @{draw one random noise value}
-  @{compute the auto detune of a channel}
-  @{decode a MIDI short message}
-  @{handle a controller}
-  @{release every note of a channel}
-  @{convert the pitch bend to cents}
-  @{stagger the start of new voices}
-  @{find a voice for a new note}
-  @{start a note}
-  @{build the voices of a drum hit}
-  @{build one drum voice}
-  @{end a note}
-  @{move a voice into its release}
-  @{handle SCC mode system exclusive messages}
-  @{step a voice to its next wave sample}
-  @{average the wave over one output sample}
-  @{mix one stereo sample}
-  @{render floating point samples}
+  @{function Synth::new(rate)}
+  @{function Synth::sample_rate()}
+  @{function Synth::set_instrument_set(set)}
+  @{function Synth::set_mono(mono)}
+  @{function Synth::reset()}
+  @{function Synth::rand()}
+  @{function Synth::detune_cents(channel)}
+  @{function Synth::short_msg(port, status, data1, data2)}
+  @{function Synth::control(channel, controller, value)}
+  @{function Synth::all_notes_off(channel)}
+  @{function Synth::bend_cents(channel)}
+  @{function Synth::next_delay()}
+  @{function Synth::alloc()}
+  @{function Synth::note_on(channel, key, vel)}
+  @{function Synth::drum_voices(channel, key, vel)}
+  @{function Synth::drum_voice(channel, noise, note, life, glide, fade, vol)}
+  @{function Synth::note_off(channel, key)}
+  @{function Synth::release(slot)}
+  @{function Synth::sysex(data)}
+  @{function Synth::advance(slot, draw)}
+  @{function Synth::gen_sample(slot)}
+  @{function Synth::tick()}
+  @{function Synth::render(out)}
 }
 ```
 
 The default detune is "Max 14cent" and the default set is 0.
 
-```rust create a synth
+```rust function Synth::new(rate)
 pub fn new(rate: u32) -> Self {
-  let mut s = Synth {
+  let mut synth = Synth {
     rate,
     voices: vec![Voice::idle(); VOICES],
     chans: vec![Chan::new(); CHANNELS],
@@ -935,28 +885,34 @@ pub fn new(rate: u32) -> Self {
     mono: false,
     master: 127,
     seq: 0,
-    rng: Mt::new(),
+    rng: Twister::new(),
     next_voice: 0,
     delay_counter: 0,
     scc_mode: false,
     user_waves: vec![None; 128],
   };
-  s.reset();
-  s
+  synth.reset();
+  synth
 }
 ```
 
 These methods read the rate or change one setting. `set_instrument_set` accepts any number and keeps it in range.
 
-```rust read and change the settings
+```rust function Synth::sample_rate()
 pub fn sample_rate(&self) -> u32 {
   self.rate
 }
-pub fn set_instrument_set(&mut self, i: usize) {
-  self.set = i.min(7);
+```
+
+```rust function Synth::set_instrument_set(set)
+pub fn set_instrument_set(&mut self, set: usize) {
+  self.set = set.min(7);
 }
-pub fn set_mono(&mut self, m: bool) {
-  self.mono = m;
+```
+
+```rust function Synth::set_mono(mono)
+pub fn set_mono(&mut self, mono: bool) {
+  self.mono = mono;
 }
 ```
 
@@ -964,13 +920,13 @@ A reset silences all voices and returns each channel to its defaults.
 
 It does not change `scc_mode` or the user waves. A caller that renders two songs on one synthesizer keeps SCC mode from the first song to the second. The notes then use the old user waves, and a program without a user wave is silent.
 
-```rust reset voices and channels
+```rust function Synth::reset()
 pub fn reset(&mut self) {
-  for v in &mut self.voices {
-    v.live = false;
+  for voice in &mut self.voices {
+    voice.live = false;
   }
-  for c in &mut self.chans {
-    *c = Chan::new();
+  for chan in &mut self.chans {
+    *chan = Chan::new();
   }
 }
 ```
@@ -981,23 +937,23 @@ pub fn reset(&mut self) {
 
 A channel number is the port times 16 plus the low four bits of the status byte. A note on with velocity 0 means note off ([MIDI specification notes](https://www.cs.cmu.edu/~music/cmp/archives/cmsip/readings/davids-midi-spec.htm)). The drum channel ignores pitch bend.
 
-```rust decode a MIDI short message
-pub fn short_msg(&mut self, port: usize, status: u8, d1: u8, d2: u8) {
-  let ch = (port & 1) * 16 + (status & 15) as usize;
+```rust function Synth::short_msg(port, status, data1, data2)
+pub fn short_msg(&mut self, port: usize, status: u8, data1: u8, data2: u8) {
+  let channel = (port & 1) * 16 + (status & 15) as usize;
   match status & 0xf0 {
-    0x80 => self.note_off(ch, d1),
+    0x80 => self.note_off(channel, data1),
     0x90 => {
-      if d2 == 0 {
-        self.note_off(ch, d1)
+      if data2 == 0 {
+        self.note_off(channel, data1)
       } else {
-        self.note_on(ch, d1, d2)
+        self.note_on(channel, data1, data2)
       }
     }
-    0xb0 => self.control(ch, d1, d2),
-    0xc0 => self.chans[ch].program = d1 & 0x7f,
+    0xb0 => self.control(channel, data1, data2),
+    0xc0 => self.chans[channel].program = data1 & 0x7f,
     0xe0 => {
-      if ch % 16 != 9 {
-        self.chans[ch].bend = d1 as i32 | ((d2 as i32) << 7);
+      if channel % 16 != 9 {
+        self.chans[channel].bend = data1 as i32 | ((data2 as i32) << 7);
       }
     }
     _ => {}
@@ -1009,10 +965,10 @@ pub fn short_msg(&mut self, port: usize, status: u8, d1: u8, d2: u8) {
 
 The cases are controller numbers of the MIDI standard ([control change list](https://www.personal.kent.edu/~sbirch/Music_Production/MP-II/MIDI/midi_control_change_messages.htm)). The code ignores all other controllers.
 
-```rust handle a controller
-fn control(&mut self, ch: usize, cc: u8, v: u8) {
-  let c = &mut self.chans[ch];
-  match cc {
+```rust function Synth::control(channel, controller, value)
+fn control(&mut self, channel: usize, controller: u8, value: u8) {
+  let chan = &mut self.chans[channel];
+  match controller {
     @{set the vibrato depth}
     @{set volume and pan and expression}
     @{mark the sustain pedal}
@@ -1027,46 +983,62 @@ Controller 1 is modulation. The value 0 turns vibrato off and forgets when it st
 
 ```rust set the vibrato depth
 1 => {
-  c.modulation = v as i32;
-  for x in self.voices.iter_mut().filter(|x| x.live && x.ch == ch) {
-    if v == 0 {
-      x.vib_start = -1;
-      x.vib_depth = 0.0;
+  chan.modulation = value as i32;
+  for voice in self
+    .voices
+    .iter_mut()
+    .filter(|voice| voice.live && voice.channel == channel)
+  {
+    if value == 0 {
+      voice.vib_start = -1;
+      voice.vib_depth = 0.0;
     } else {
-      if x.vib_start < 0 {
-        x.vib_start = x.age as i64;
+      if voice.vib_start < 0 {
+        voice.vib_start = voice.age as i64;
       }
-      x.vib_depth = v as f32 * VIB_PER_STEP;
+      voice.vib_depth = value as f32 * VIB_PER_STEP;
     }
   }
 }
 ```
 
-Volume (7) changes only the channel. Notes that already sound keep their volume. Pan (10) and expression (11) go to the sounding voices too, but they wait until [the wave starts again](#applypendingchangesatthestartofthewave).
+Volume (7) changes only the channel. Notes that already sound keep their volume. Pan (10) and expression (11) go to the sounding voices too, but they wait until [the wave starts again](#functionsynth::advance(slot,draw)).
 
 ```rust set volume and pan and expression
-7 => c.volume = v as i32,
+7 => chan.volume = value as i32,
 10 => {
-  c.pan = v as i32;
-  for x in self.voices.iter_mut().filter(|x| x.live && x.ch == ch) {
-    x.pend_pan = Some(v as i32);
+  chan.pan = value as i32;
+  for voice in self
+    .voices
+    .iter_mut()
+    .filter(|voice| voice.live && voice.channel == channel)
+  {
+    voice.pend_pan = Some(value as i32);
   }
 }
 11 => {
-  c.expr = v as i32;
-  for x in self.voices.iter_mut().filter(|x| x.live && x.ch == ch) {
-    x.pend_expr = Some(v as i32);
+  chan.expr = value as i32;
+  for voice in self
+    .voices
+    .iter_mut()
+    .filter(|voice| voice.live && voice.channel == channel)
+  {
+    voice.pend_expr = Some(value as i32);
   }
 }
 ```
 
-Controller 64 does not hold notes here. It marks the voices of the channel, and a marked voice [releases more slowly](#moveavoiceintoitsrelease).
+Controller 64 does not hold notes here. It marks the voices of the channel, and a marked voice [releases more slowly](#functionsynth::release(slot)).
 
 ```rust mark the sustain pedal
 64 => {
-  c.hold = v != 0;
-  for x in self.voices.iter_mut().filter(|x| x.live && x.ch == ch) {
-    x.pedal = v != 0;
+  chan.hold = value != 0;
+  for voice in self
+    .voices
+    .iter_mut()
+    .filter(|voice| voice.live && voice.channel == channel)
+  {
+    voice.pedal = value != 0;
   }
 }
 ```
@@ -1074,12 +1046,12 @@ Controller 64 does not hold notes here. It marks the voices of the channel, and 
 A Registered Parameter Number (RPN) selects what Data Entry (6) changes. RPN 0 is the pitch bend range ([MIDI messages](https://midi.org/summary-of-midi-1-0-messages)). The port supports only that one, with a maximum of 24 semitones, and has no RPN fine tune. A non-registered number (98, 99) clears the selection: it sets the RPN to 127/127.
 
 ```rust select the pitch bend range
-100 => c.rpn.1 = v,
-101 => c.rpn.0 = v,
-98 | 99 => c.rpn = (127, 127),
+100 => chan.rpn.1 = value,
+101 => chan.rpn.0 = value,
+98 | 99 => chan.rpn = (127, 127),
 6 => {
-  if c.rpn == (0, 0) {
-    c.bend_range = (v as f32).min(24.0);
+  if chan.rpn == (0, 0) {
+    chan.bend_range = (value as f32).min(24.0);
   }
 }
 ```
@@ -1088,29 +1060,37 @@ Controller 120 stops all voices of the channel at once. Controller 121 resets on
 
 ```rust silence or reset the channel
 120 => {
-  for x in self.voices.iter_mut().filter(|x| x.ch == ch) {
-    x.live = false;
+  for voice in self
+    .voices
+    .iter_mut()
+    .filter(|voice| voice.channel == channel)
+  {
+    voice.live = false;
   }
 }
 121 => {
-  c.expr = 127;
-  c.bend = 8192;
-  c.hold = false;
-  c.modulation = 0;
-  for x in self.voices.iter_mut().filter(|x| x.live && x.ch == ch) {
-    x.pend_expr = Some(127);
+  chan.expr = 127;
+  chan.bend = 8192;
+  chan.hold = false;
+  chan.modulation = 0;
+  for voice in self
+    .voices
+    .iter_mut()
+    .filter(|voice| voice.live && voice.channel == channel)
+  {
+    voice.pend_expr = Some(127);
   }
 }
-123 => self.all_notes_off(ch),
+123 => self.all_notes_off(channel),
 ```
 
 Drum voices have a fixed life, so "all notes off" skips them.
 
-```rust release every note of a channel
-pub fn all_notes_off(&mut self, ch: usize) {
+```rust function Synth::all_notes_off(channel)
+pub fn all_notes_off(&mut self, channel: usize) {
   for i in 0..self.voices.len() {
-    let v = &self.voices[i];
-    if !v.live || v.drum || v.ch != ch || !v.gate {
+    let voice = &self.voices[i];
+    if !voice.live || voice.drum || voice.channel != channel || !voice.gate {
       continue;
     }
     self.voices[i].gate = false;
@@ -1121,11 +1101,11 @@ pub fn all_notes_off(&mut self, ch: usize) {
 
 The bend range is in semitones. The factor 0.0001220703125 is 1/8192, so a full bend gives the full range. The result is cut to whole cents.
 
-```rust convert the pitch bend to cents
-fn bend_cents(&self, ch: usize) -> f32 {
-  let c = &self.chans[ch];
-  ((c.bend - 8192) as f64 * (c.bend_range as f64 * 100.0) * 0.0001220703125).trunc()
-    as f32
+```rust function Synth::bend_cents(channel)
+fn bend_cents(&self, channel: usize) -> f32 {
+  let chan = &self.chans[channel];
+  ((chan.bend - 8192) as f64 * (chan.bend_range as f64 * 100.0) * 0.0001220703125)
+    .trunc() as f32
 }
 ```
 
@@ -1139,72 +1119,50 @@ This message turns SCC mode on:
 F0 7D 77 57 33 00 01 7F F7   -> scc_mode = true
 ```
 
-```rust handle SCC mode system exclusive messages
+The length test comes first, so the slices that follow cannot fail. Both mode changes reset the engine. Entering SCC mode also erases all user waves. A MIDI data byte has only 7 bits, so an 8-bit wave sample arrives as two nibbles, high first. The 4-bit form sends one nibble for each sample, and the low four bits are zero.
+
+```rust function Synth::sysex(data)
 pub fn sysex(&mut self, data: &[u8]) {
-  @{check the header and the checksum}
-  match (f, body) {
-    @{enter or leave SCC mode}
-    @{load an 8-bit user wave}
-    @{load a 4-bit user wave}
+  let payload: Vec<u8> = data
+    .iter()
+    .copied()
+    .filter(|&b| b != 0xf0 && b != 0xf7)
+    .collect();
+  if payload.len() < 7 || payload[..4] != [0x7d, 0x77, 0x57, 0x33] {
+    return;
+  }
+  if payload[4..].iter().fold(0u32, |a, &b| a + b as u32) & 0x7f != 0 {
+    return;
+  } // checksum
+  let (command, body) = (payload[4], &payload[5..payload.len() - 1]);
+  match (command, body) {
+    (0, [0]) => {
+      self.scc_mode = false;
+      self.reset();
+    }
+    (0, [1]) => {
+      self.scc_mode = true;
+      self.reset();
+      self.user_waves = vec![None; 128];
+    }
+    (0x01, bytes) if bytes.len() == 65 && bytes[0] < 128 => {
+      let mut wave = [0i32; 32];
+      for k in 0..32 {
+        let sample = ((bytes[1 + 2 * k] & 15) << 4 | (bytes[2 + 2 * k] & 15)) as i8;
+        wave[k] = sample as i32 * SCC_WAVE_GAIN;
+      }
+      self.user_waves[bytes[0] as usize] = Some(wave);
+    }
+    (0x11, bytes) if bytes.len() == 33 && bytes[0] < 128 => {
+      let mut wave = [0i32; 32];
+      for k in 0..32 {
+        let sample = ((bytes[1 + k] & 15) << 4) as i8;
+        wave[k] = sample as i32 * SCC_WAVE_GAIN;
+      }
+      self.user_waves[bytes[0] as usize] = Some(wave);
+    }
     _ => {}
   }
-}
-```
-
-The length test comes first, so the slices that follow cannot fail.
-
-```rust check the header and the checksum
-let d: Vec<u8> = data
-  .iter()
-  .copied()
-  .filter(|&b| b != 0xf0 && b != 0xf7)
-  .collect();
-if d.len() < 7 || d[..4] != [0x7d, 0x77, 0x57, 0x33] {
-  return;
-}
-if d[4..].iter().fold(0u32, |a, &b| a + b as u32) & 0x7f != 0 {
-  return;
-} // checksum
-let (f, body) = (d[4], &d[5..d.len() - 1]);
-```
-
-Both changes reset the engine. Entering also erases all user waves.
-
-```rust enter or leave SCC mode
-(0, [0]) => {
-  self.scc_mode = false;
-  self.reset();
-}
-(0, [1]) => {
-  self.scc_mode = true;
-  self.reset();
-  self.user_waves = vec![None; 128];
-}
-```
-
-A MIDI data byte has only 7 bits. So an 8-bit wave sample arrives as two nibbles, high first.
-
-```rust load an 8-bit user wave
-(0x01, b) if b.len() == 65 && b[0] < 128 => {
-  let mut w = [0i32; 32];
-  for k in 0..32 {
-    let n = ((b[1 + 2 * k] & 15) << 4 | (b[2 + 2 * k] & 15)) as i8;
-    w[k] = n as i32 * SCC_WAVE_GAIN;
-  }
-  self.user_waves[b[0] as usize] = Some(w);
-}
-```
-
-The 4-bit form sends one nibble for each sample. The low four bits are zero.
-
-```rust load a 4-bit user wave
-(0x11, b) if b.len() == 33 && b[0] < 128 => {
-  let mut w = [0i32; 32];
-  for k in 0..32 {
-    let n = ((b[1 + k] & 15) << 4) as i8;
-    w[k] = n as i32 * SCC_WAVE_GAIN;
-  }
-  self.user_waves[b[0] as usize] = Some(w);
 }
 ```
 
@@ -1212,35 +1170,35 @@ The 4-bit form sends one nibble for each sample. The low four bits are zero.
 
 ### The start delay
 
-The engine delays the start of each new voice by a few samples. A rolling counter gives 0, 8, 16 and so on, and drops by 60 when it goes above 60. [SCC mode has no delay](#setthefieldseverynoteshares).
+The engine delays the start of each new voice by a few samples. A rolling counter gives 0, 8, 16 and so on, and drops by 60 when it goes above 60. [SCC mode has no delay](#functionsynth::noteon(channel,key,vel)).
 
 ```txt
 [0, 8, 16, 24, 32, 40, 48, 56, 4, 12, 20, 28, 36, 44, 52, 60, 8, 16]
 ```
 
-```rust stagger the start of new voices
+```rust function Synth::next_delay()
 fn next_delay(&mut self) -> u32 {
-  let d = self.delay_counter;
+  let delay = self.delay_counter;
   self.delay_counter += 8;
   if self.delay_counter > 60 {
     self.delay_counter -= 60;
   }
-  d
+  delay
 }
 ```
 
 ### Finding a voice
 
-```rust find a voice for a new note
+```rust function Synth::alloc()
 fn alloc(&mut self) -> usize {
-  @{take the next free voice}
-  @{steal a voice when all are busy}
+  @{take the next free voice after the pointer}
+  @{steal the voice with the lowest rank}
 }
 ```
 
 The engine keeps a rotating pointer and takes the next free voice after it.
 
-```rust take the next free voice
+```rust take the next free voice after the pointer
 for k in 1..=VOICES {
   let i = (self.next_voice + k) % VOICES;
   if !self.voices[i].live {
@@ -1250,19 +1208,19 @@ for k in 1..=VOICES {
 }
 ```
 
-When all 64 voices are busy, a released voice goes first, the quietest one. If all keys are still down, the oldest voice goes. The large number `1 << 40` puts every held voice behind every released one.
+When all 64 voices are busy, the code gives each voice a rank, and the voice with the lowest rank goes. A released voice ranks by its envelope `level` shifted right by 8, so the quietest one goes first. A held voice ranks by `1 << 40` plus its `seq`, so if all keys are still down, the oldest voice goes. The large number puts every held voice behind every released one.
 
-```rust steal a voice when all are busy
+```rust steal the voice with the lowest rank
 let mut best = 0;
 let mut score = i64::MAX;
-for (i, v) in self.voices.iter().enumerate() {
-  let s = if !v.gate {
-    v.level as i64 >> 8
+for (i, voice) in self.voices.iter().enumerate() {
+  let rank = if !voice.gate {
+    voice.level as i64 >> 8
   } else {
-    (1 << 40) + v.seq as i64
+    (1 << 40) + voice.seq as i64
   };
-  if s < score {
-    score = s;
+  if rank < score {
+    score = rank;
     best = i;
   }
 }
@@ -1272,15 +1230,31 @@ best
 
 ### Note on
 
-```rust start a note
-pub fn note_on(&mut self, ch: usize, key: u8, vel: u8) {
-  let drum = ch % 16 == 9 && !self.scc_mode;
+The note volume is channel volume times velocity, divided by 127.
+
+```rust function Synth::note_on(channel, key, vel)
+pub fn note_on(&mut self, channel: usize, key: u8, vel: u8) {
+  let drum = channel % 16 == 9 && !self.scc_mode;
   self.seq += 1;
-  let c = self.chans[ch].clone();
+  let chan = self.chans[channel].clone();
   @{start drum voices on channel 10}
-  @{set the fields every note shares}
-  @{choose the wave and the envelope}
-  @{set the first pitch and store the voice}
+  let slot = self.alloc();
+  let mut voice = Voice::idle();
+  @{set up the voice in `voice`}
+  let loudness = ((chan.volume as f32 * VEL_SCALE * vel as f32) as i32).clamp(0, 127);
+  if self.scc_mode {
+    @{use the user wave of SCC mode in `voice`}
+  } else {
+    @{load the wave with its volume and detune into `voice`}
+    @{turn the envelope `env` into steps in `voice`}
+    @{skip an instant attack in `voice`}
+  }
+  if voice.live {
+    let cents = self.bend_cents(channel) + voice.detune;
+    voice.freq = cents_freq(key as i32, cents, voice.octave);
+    voice.period = self.rate as f32 / voice.freq;
+  }
+  self.voices[slot] = voice;
 }
 ```
 
@@ -1288,91 +1262,90 @@ Channel 10 plays drums, except in SCC mode. A drum hit can make two voices. Each
 
 ```rust start drum voices on channel 10
 if drum {
-  for mut v in self.drum_voices(ch, key as i32, vel as i32) {
-    v.seq = self.seq;
-    v.delay = self.next_delay();
-    let i = self.alloc();
-    self.voices[i] = v;
+  for mut voice in self.drum_voices(channel, key as i32, vel as i32) {
+    voice.seq = self.seq;
+    voice.delay = self.next_delay();
+    let slot = self.alloc();
+    self.voices[slot] = voice;
   }
   return;
 }
 ```
 
-Expression and pan start as pending values, so the first wave cycle applies them. The note volume is channel volume times velocity, divided by 127.
+The voice takes its channel, key and modulation from the note. Expression and pan start as pending values, so the first wave cycle applies them.
 
-```rust set the fields every note shares
-let i = self.alloc();
-let mut v = Voice::idle();
-v.live = true;
-v.ch = ch;
-v.key = key as i32;
-v.gate = true;
-v.seq = self.seq;
-v.pedal = c.hold;
-v.delay = if self.scc_mode { 0 } else { self.next_delay() };
-v.pend_expr = Some(c.expr);
-v.pend_pan = Some(c.pan);
-v.vib_depth = c.modulation as f32 * VIB_PER_STEP;
-v.vib_start = if c.modulation > 0 { 0 } else { -1 };
-let vi = (c.volume as f32 * VEL_SCALE * vel as f32) as i32;
-let vi = vi.clamp(0, 127);
-```
-
-```rust choose the wave and the envelope
-if self.scc_mode {
-  @{use the user wave of SCC mode}
-} else {
-  @{load the wave with its volume and detune}
-  @{turn envelope times into steps}
-  @{skip an instant attack}
-}
+```rust set up the voice in `voice`
+voice.live = true;
+voice.channel = channel;
+voice.key = key as i32;
+voice.gate = true;
+voice.seq = self.seq;
+voice.pedal = chan.hold;
+voice.delay = if self.scc_mode { 0 } else { self.next_delay() };
+voice.pend_expr = Some(chan.expr);
+voice.pend_pan = Some(chan.pan);
+voice.vib_depth = chan.modulation as f32 * VIB_PER_STEP;
+voice.vib_start = if chan.modulation > 0 { 0 } else { -1 };
 ```
 
 In SCC mode the volume is linear, with no envelope and no detune. A program without a user wave gives a voice that is not live, so it makes no sound.
 
-```rust use the user wave of SCC mode
-v.vol = vi << 16; // linear in SCC mode
-match self.user_waves[c.program as usize] {
-  Some(w) => v.wave = w,
-  None => v.live = false,
+```rust use the user wave of SCC mode in `voice`
+voice.vol = loudness << 16; // linear in SCC mode
+match self.user_waves[chan.program as usize] {
+  Some(wave) => voice.wave = wave,
+  None => voice.live = false,
 }
-v.has_env = false;
-v.detune = 0.0;
+voice.has_env = false;
+voice.detune = 0.0;
 ```
 
 The instrument set gives the wave for the program. The engine multiplies each sample by the gain of the wave once, here, so the mixer does not need to.
 
-```rust load the wave with its volume and detune
-let widx = SETS[self.set][c.program as usize] as usize;
-let w = &WAVES[widx];
+```rust load the wave with its volume and detune into `voice`
+let widx = SETS[self.set][chan.program as usize] as usize;
+let wave = &WAVES[widx];
 for k in 0..32 {
-  v.wave[k] = w.data[k] as i32 * w.gain;
+  voice.wave[k] = wave.data[k] as i32 * wave.gain;
 }
-v.octave = w.octave;
-v.vol = if self.linear_volume {
-  vi << 16
+voice.octave = wave.octave;
+voice.vol = if self.linear_volume {
+  loudness << 16
 } else {
-  self.curve[vi as usize]
+  self.curve[loudness as usize]
 };
-v.detune = self.detune_cents(ch);
+voice.detune = self.detune_cents(channel);
 ```
 
 The envelope table holds times in samples at 44100 Hz. The voice does not keep the times. It keeps a step: how far the level moves in one sample. A step is the distance to travel, divided by the time to travel it. A time of 0 gives a step of 0, so a stage with no time never moves.
 
-```rust turn envelope times into steps
-let e = ENVS[c.program as usize];
-v.has_env = true;
-@{define the step of a stage}
-@{set the sustain level}
-@{set the steps of the stages}
-@{keep the release time}
+The sustain value in the table has 16 bits, and a shift of 13 puts it on the level scale, which is `ENV_MAX` at the top. The decay needs this value as a distance, so the code keeps it in `sustain`.
+
+The distance is different in each stage. The attack goes from 0 up to `ENV_MAX`. The first decay goes from `ENV_MAX` down to the sustain level. The second decay goes from the sustain level down to 0.
+
+The release has no step here. Its distance is the level at the moment of the note off, which the engine does not know yet. So the voice keeps only the time, and [move a voice into its release](#functionsynth::release(slot)) works out the step later.
+
+```rust turn the envelope `env` into steps in `voice`
+let env = ENVS[chan.program as usize];
+voice.has_env = true;
+@{define `step` for a stage}
+let sustain = (env[2] as i64) << 13;
+voice.sustain = sustain as i32;
+voice.step_a = step(ENV_MAX as i64, env[0]);
+voice.step_d = if env[1] == 0 {
+  0
+} else {
+  step(ENV_MAX as i64 - sustain, env[1])
+};
+voice.step_d2 = step(sustain, env[3]);
+voice.rel_samples = env[4];
 ```
 
 The times count samples at 44100 Hz, but the engine can run at another rate. At 48000 Hz there are 1.0884 times as many samples in a second, so each step must be 1.0884 times smaller for the stage to last the same time. So `step` divides its result by the ratio of the rate to 44100. For example, program 16 has an attack of 882 samples. `ENV_MAX / 882` is 608687. Divided by the ratio, it is 559231, which is the `step_a` in the table at the end of this section.
 
 `step` cuts its result twice: once in the integer division of distance by time, and once when it converts the result back to `i32` after the ratio. The cuts can change a step by a small amount, and the table shows the results after them.
 
-```rust define the step of a stage
+```rust define `step` for a stage
 let ratio = self.rate as f64 / 44100.0;
 let step = |num: i64, den: u32| -> i32 {
   if den == 0 {
@@ -1381,31 +1354,6 @@ let step = |num: i64, den: u32| -> i32 {
     ((num / den as i64) as f64 / ratio) as i32
   }
 };
-```
-
-The sustain value in the table has 16 bits, and a shift of 13 puts it on the level scale, which is `ENV_MAX` at the top. The decay needs this value as a distance, so the code keeps it in `s`.
-
-```rust set the sustain level
-let s = (e[2] as i64) << 13;
-v.sustain = s as i32;
-```
-
-The distance is different in each stage. The attack goes from 0 up to `ENV_MAX`. The first decay goes from `ENV_MAX` down to the sustain level. The second decay goes from the sustain level down to 0.
-
-```rust set the steps of the stages
-v.step_a = step(ENV_MAX as i64, e[0]);
-v.step_d = if e[1] == 0 {
-  0
-} else {
-  step(ENV_MAX as i64 - s, e[1])
-};
-v.step_d2 = step(s, e[3]);
-```
-
-The release has no step here. Its distance is the level at the moment of the note off, which the engine does not know yet. So the voice keeps only the time, and [move a voice into its release](#moveavoiceintoitsrelease) works out the step later.
-
-```rust keep the release time
-v.rel_samples = e[4];
 ```
 
 These are the steps for a few programs at a rate of 48000 Hz.
@@ -1420,24 +1368,15 @@ program  step_a    step_d  sustain  step_d2  release (samples @44.1k)
 
 An attack time of 0 means that the note starts at the peak. If there is no first decay either, it starts at the sustain level.
 
-```rust skip an instant attack
-if e[0] == 0 {
-  v.env_state = EnvState::Decay;
-  v.level = ENV_MAX;
-  if v.step_d == 0 {
-    v.env_state = EnvState::Decay2;
-    v.level = v.sustain;
+```rust skip an instant attack in `voice`
+if env[0] == 0 {
+  voice.env_state = EnvState::Decay;
+  voice.level = ENV_MAX;
+  if voice.step_d == 0 {
+    voice.env_state = EnvState::Decay2;
+    voice.level = voice.sustain;
   }
 }
-```
-
-```rust set the first pitch and store the voice
-if v.live {
-  let cents = self.bend_cents(ch) + v.detune;
-  v.freq = cents_freq(key as i32, cents, v.octave);
-  v.period = self.rate as f32 / v.freq;
-}
-self.voices[i] = v;
 ```
 
 ### The envelope
@@ -1452,95 +1391,83 @@ A melody note has four moving states: attack, decay, second decay and release. T
 
 Channel 10 has no envelope table. Each drum is a short noise voice or square voice with a fixed life, a linear fade and sometimes a pitch glide.
 
-```rust build the voices of a drum hit
-fn drum_voices(&mut self, ch: usize, key: i32, vel: i32) -> Vec<Voice> {
-  @{read the channel and the kit key}
-  @{look up the drum parameters}
-  @{make the voices of the hit}
-}
-```
-
 Program 50 on the drum channel is a kick and snare kit: keys below 60 play the kick, and all other keys play the snare.
 
-```rust read the channel and the kit key
-let c = self.chans[ch].clone();
-let key = if c.program == 50 {
-  if key < 60 { 35 } else { 38 }
-} else {
-  key
-};
-```
+Each row gives: noise or not, the pitch key, the life in samples at 44100 Hz, the glide in cents per sample, the fade per sample, and a volume factor `scale`. The last row is for all other keys.
 
-Each row gives: noise or not, the pitch key, the life in samples at 44100 Hz, the glide in cents per sample, the fade per sample, and a volume factor `k`. The last row is for all other keys.
+The volume is channel volume / 127, times `scale`, times 1.2, times velocity. The snare has a second voice: a square tone at key 63 for 1200 samples, with a glide of -0.6 and no fade.
 
-```rust look up the drum parameters
-let (noise, note, life, glide, fd, k): (bool, i32, f64, f64, f64, f64) = match key
-{
-  35 | 36 => (false, 38, 540.0, 0.0, -0.004, 1.1), // !! KICK
-  41 | 43 => (false, 50, 1200.0, -0.6, -0.005, 0.75),
-  45 | 47 => (false, 58, 1200.0, -0.6, -0.005, 0.7),
-  48 | 50 => (false, 66, 1200.0, -0.6, -0.005, 0.7),
-  42 | 44 | 54 => (true, 150, 700.0, 0.0, -0.005, 0.4),
-  46 => (true, 167, 2500.0, 0.0, -0.01, 0.4),
-  49 => (true, 167, 25000.0, 0.0, -0.0035, 0.6),
-  51 => (true, 120, 1200.0, 0.0, -0.005, 0.45),
-  38 | 40 => (true, 140, 1600.0, 0.8, -0.005, 0.43), // !! SNARE
-  _ => (true, 150, 500.0, 0.0, -0.005, 0.3),
-};
+```rust function Synth::drum_voices(channel, key, vel)
+fn drum_voices(&mut self, channel: usize, key: i32, vel: i32) -> Vec<Voice> {
+  let chan = self.chans[channel].clone();
+  let kit_key = if chan.program == 50 {
+    if key < 60 { 35 } else { 38 }
+  } else {
+    key
+  };
+  let (noise, note, life, glide, fade, scale): (bool, i32, f64, f64, f64, f64) =
+    match kit_key {
+      35 | 36 => (false, 38, 540.0, 0.0, -0.004, 1.1), // !! KICK
+      41 | 43 => (false, 50, 1200.0, -0.6, -0.005, 0.75),
+      45 | 47 => (false, 58, 1200.0, -0.6, -0.005, 0.7),
+      48 | 50 => (false, 66, 1200.0, -0.6, -0.005, 0.7),
+      42 | 44 | 54 => (true, 150, 700.0, 0.0, -0.005, 0.4),
+      46 => (true, 167, 2500.0, 0.0, -0.01, 0.4),
+      49 => (true, 167, 25000.0, 0.0, -0.0035, 0.6),
+      51 => (true, 120, 1200.0, 0.0, -0.005, 0.45),
+      38 | 40 => (true, 140, 1600.0, 0.8, -0.005, 0.43), // !! SNARE
+      _ => (true, 150, 500.0, 0.0, -0.005, 0.3),
+    };
+  let vol = (chan.volume as f32 * VEL_SCALE * (scale * 1.2) as f32 * vel as f32) as i32;
+  let mut out = vec![self.drum_voice(channel, noise, note, life, glide, fade, vol)];
+  if kit_key == 38 || kit_key == 40 {
+    let vol2 = (chan.volume as f32 * VEL_SCALE * vel as f32 * 0.6) as i32;
+    out.push(self.drum_voice(channel, false, 63, 1200.0, -0.6, 0.0, vol2));
+  }
+  out
+}
 ```
 
 `drum_voice` builds one voice from a row of the table. A drum wave is a square of +32000 and -32000. All drums use the centre pan. Life, glide and fade scale with the sample rate. The expression comes from the channel.
 
-```rust build one drum voice
+```rust function Synth::drum_voice(channel, noise, note, life, glide, fade, vol)
 fn drum_voice(
   &self,
-  ch: usize,
+  channel: usize,
   noise: bool,
   note: i32,
   life: f64,
   glide: f64,
-  fd: f64,
+  fade: f64,
   vol: i32,
 ) -> Voice {
-  let r = self.rate as f64 / 44100.0;
-  let mut v = Voice::idle();
-  v.live = true;
-  v.drum = true;
-  v.gate = true;
-  v.ch = ch;
-  v.key = note;
-  v.kind = if noise { Kind::Noise } else { Kind::Wave };
+  let ratio = self.rate as f64 / 44100.0;
+  let mut voice = Voice::idle();
+  voice.live = true;
+  voice.drum = true;
+  voice.gate = true;
+  voice.channel = channel;
+  voice.key = note;
+  voice.kind = if noise { Kind::Noise } else { Kind::Wave };
   if !noise {
     for k in 0..32 {
-      v.wave[k] = if k < 16 { 32000 } else { -32000 };
+      voice.wave[k] = if k < 16 { 32000 } else { -32000 };
     }
   }
-  v.life = (r * life) as u32;
-  v.glide = (glide / r) as f32;
-  v.vol = if self.linear_volume {
+  voice.life = (ratio * life) as u32;
+  voice.glide = (glide / ratio) as f32;
+  voice.vol = if self.linear_volume {
     vol.clamp(0, 127) << 16
   } else {
     self.curve[vol.clamp(0, 127) as usize]
   };
-  v.fade = ((fd / r) * 65536.0) as i32;
-  v.pend_expr = Some(self.chans[ch].expr);
-  v.pend_pan = Some(0x40);
-  v.freq = key_freq(note, 0);
-  v.period = self.rate as f32 / v.freq;
-  v
+  voice.fade = ((fade / ratio) * 65536.0) as i32;
+  voice.pend_expr = Some(self.chans[channel].expr);
+  voice.pend_pan = Some(0x40);
+  voice.freq = key_freq(note, 0);
+  voice.period = self.rate as f32 / voice.freq;
+  voice
 }
-```
-
-The volume is channel volume / 127, times `k`, times 1.2, times velocity. The snare has a second voice: a square tone at key 63 for 1200 samples, with a glide of -0.6 and no fade.
-
-```rust make the voices of the hit
-let vol = (c.volume as f32 * VEL_SCALE * (k * 1.2) as f32 * vel as f32) as i32;
-let mut out = vec![self.drum_voice(ch, noise, note, life, glide, fd, vol)];
-if key == 38 || key == 40 {
-  let vol2 = (c.volume as f32 * VEL_SCALE * vel as f32 * 0.6) as i32;
-  out.push(self.drum_voice(ch, false, 63, 1200.0, -0.6, 0.0, vol2));
-}
-out
 ```
 
 The voices that this makes at 44100 Hz, for velocity 100:
@@ -1559,12 +1486,17 @@ key  noise  note  life  glide  fade/sample  volume>>16  freq Hz
 
 A note off releases every held voice with that channel and key.
 
-```rust end a note
-pub fn note_off(&mut self, ch: usize, key: u8) {
+```rust function Synth::note_off(channel, key)
+pub fn note_off(&mut self, channel: usize, key: u8) {
   for i in 0..self.voices.len() {
-    let v = &mut self.voices[i];
-    if v.live && !v.drum && v.ch == ch && v.key == key as i32 && v.gate {
-      v.gate = false;
+    let voice = &mut self.voices[i];
+    if voice.live
+      && !voice.drum
+      && voice.channel == channel
+      && voice.key == key as i32
+      && voice.gate
+    {
+      voice.gate = false;
       self.release(i);
     }
   }
@@ -1573,25 +1505,26 @@ pub fn note_off(&mut self, ch: usize, key: u8) {
 
 A voice without an envelope, or one that already releases, ends at once. The release step is the current level divided by the release time, so every release takes the same time from any level. With the pedal mark, the step is 0.00004 of the current level per sample.
 
-```rust move a voice into its release
-fn release(&mut self, i: usize) {
+```rust function Synth::release(slot)
+fn release(&mut self, slot: usize) {
   let ratio = self.rate as f64 / 44100.0;
-  let v = &mut self.voices[i];
-  if !v.has_env {
-    v.live = false;
+  let voice = &mut self.voices[slot];
+  if !voice.has_env {
+    voice.live = false;
     return;
   }
-  if v.env_state == EnvState::Release {
-    v.live = false;
+  if voice.env_state == EnvState::Release {
+    voice.live = false;
     return;
   }
-  v.env_state = EnvState::Release;
-  if v.rel_samples == 0 {
-    v.env_state = EnvState::Done;
-  } else if v.pedal {
-    v.step_r = ((v.level as f64 * 0.00004) / ratio) as i32;
+  voice.env_state = EnvState::Release;
+  if voice.rel_samples == 0 {
+    voice.env_state = EnvState::Done;
+  } else if voice.pedal {
+    voice.step_r = ((voice.level as f64 * 0.00004) / ratio) as i32;
   } else {
-    v.step_r = ((v.level as i64 / v.rel_samples as i64) as f64 / ratio) as i32;
+    voice.step_r =
+      ((voice.level as i64 / voice.rel_samples as i64) as f64 / ratio) as i32;
   }
 }
 ```
@@ -1602,11 +1535,11 @@ fn release(&mut self, i: usize) {
 
 A frequency is a base frequency times a power of two for the octave, times a factor for the semitone. The code clamps the key and the octave, so any number gives a valid frequency. Drum keys above 127 are valid and give very high noise rates.
 
-```rust look up the frequency of a key
-fn key_freq(n: i32, oct: i32) -> f32 {
-  let n = n.max(0);
-  let o = ((n + 36) / 12 + oct).clamp(0, 29);
-  OCT_FIRST * 2f32.powi(o) * BASE_HZ * SEMI[(n % 12) as usize]
+```rust function key_freq(note, oct)
+fn key_freq(note: i32, oct: i32) -> f32 {
+  let key = note.max(0);
+  let exponent = ((key + 36) / 12 + oct).clamp(0, 29);
+  OCT_FIRST * 2f32.powi(exponent) * BASE_HZ * SEMI[(key % 12) as usize]
 }
 ```
 
@@ -1625,16 +1558,16 @@ cents_freq(60,   -50, 0) = 254.288 Hz
 cents_freq(60,   150, 0) = 285.429 Hz
 ```
 
-```rust bend a frequency by cents
-fn cents_freq(n: i32, cents: f32, oct: i32) -> f32 {
+```rust function cents_freq(note, cents, oct)
+fn cents_freq(note: i32, cents: f32, oct: i32) -> f32 {
   if cents == 0.0 {
-    return key_freq(n, oct);
+    return key_freq(note, oct);
   }
   let semis = (cents / 100.0).trunc() as i32;
   let frac = cents - semis as f32 * 100.0;
-  let a = key_freq(n + semis, oct);
-  let b = key_freq(n + semis + if frac >= 0.0 { 1 } else { -1 }, oct);
-  a + (b - a) * frac.abs() * 0.01
+  let near = key_freq(note + semis, oct);
+  let far = key_freq(note + semis + if frac >= 0.0 { 1 } else { -1 }, oct);
+  near + (far - near) * frac.abs() * 0.01
 }
 ```
 
@@ -1648,13 +1581,13 @@ Max8     -8  -5  -2  -7  -4  -1  -6  -3   0  -8  -5  -2  -7  -4  -1  -6
 Max14   -14 -11  -8  -5 -13 -10  -7  -4 -12  -9  -6  -3 -11  -8  -5  -2
 ```
 
-```rust compute the auto detune of a channel
-fn detune_cents(&self, ch: usize) -> f32 {
-  let c = ch as i32;
+```rust function Synth::detune_cents(channel)
+fn detune_cents(&self, channel: usize) -> f32 {
+  let channel = channel as i32;
   match self.detune {
     Detune::None => 0.0,
-    Detune::Max8 => (3 * (c % 3) + (c / 3) % 3 - 8) as f32,
-    Detune::Max14 => ((c / 4) % 4 + 3 * (c % 4) - 14) as f32,
+    Detune::Max8 => (3 * (channel % 3) + (channel / 3) % 3 - 8) as f32,
+    Detune::Max14 => ((channel / 4) % 4 + 3 * (channel % 4) - 14) as f32,
   }
 }
 ```
@@ -1669,26 +1602,27 @@ For every output sample, the mixer visits the voices and adds their values. It w
 
    <figure><img src="img/mixer.svg" alt="Signal chain for each voice: wave, box filter, volume, expression, envelope, pan; then the sum over all voices, master and mono, gain 0.85, and clipping."><figcaption>Figure 3. The path of one sample through the mixer.</figcaption></figure>
 
-```rust mix one stereo sample
+```rust function Synth::tick()
 fn tick(&mut self) -> (i32, i32) {
-  let (mut l, mut r) = (0i32, 0i32);
-  for vi in (0..self.voices.len()).rev() {
-    @{skip silent and delayed voices}
+  let (mut left, mut right) = (0i32, 0i32);
+  for slot in (0..self.voices.len()).rev() {
+    @{skip a voice that is off or still in its start delay}
     @{advance the envelope and the drum effects}
-    @{scale the sample and add it to the mix}
+    @{add the sample of the voice to `left` and `right`}
   }
-  @{apply the master volume and clip}
+  @{apply the master volume and the mono mix}
+  @{apply the gain and clip the sum}
 }
 ```
 
 A voice in its start delay only counts down.
 
-```rust skip silent and delayed voices
-if !self.voices[vi].live {
+```rust skip a voice that is off or still in its start delay
+if !self.voices[slot].live {
   continue;
 }
-if self.voices[vi].delay > 0 {
-  self.voices[vi].delay -= 1;
+if self.voices[slot].delay > 0 {
+  self.voices[slot].delay -= 1;
   continue;
 }
 ```
@@ -1697,103 +1631,119 @@ The envelope comes first, then the drum volume ramp, the glide and the life coun
 
 ```rust advance the envelope and the drum effects
 {
-  let v = &mut self.voices[vi];
-  v.age += 1;
-  @{step the envelope}
-  @{fade and glide a drum voice}
+  let voice = &mut self.voices[slot];
+  voice.age += 1;
+  @{step the envelope of `voice`}
+  if voice.drum {
+    @{ramp the volume of the drum voice}
+    voice.gl_acc += voice.glide;
+    @{count down the life of the drum voice}
+  }
 }
 ```
 
 A finished envelope frees the voice.
 
-```rust step the envelope
-if v.has_env {
-  match v.env_state {
+```rust step the envelope of `voice`
+if voice.has_env {
+  match voice.env_state {
     EnvState::Attack => {
-      v.level = v.level.saturating_add(v.step_a);
-      if v.level > ENV_MAX {
-        v.level = ENV_MAX;
-        v.env_state = EnvState::Decay;
+      voice.level = voice.level.saturating_add(voice.step_a);
+      if voice.level > ENV_MAX {
+        voice.level = ENV_MAX;
+        voice.env_state = EnvState::Decay;
       }
     }
     EnvState::Decay => {
-      v.level -= v.step_d;
-      if !(v.level >= v.sustain && v.step_d != 0) {
-        v.level = v.sustain;
-        v.env_state = EnvState::Decay2;
+      voice.level -= voice.step_d;
+      if !(voice.level >= voice.sustain && voice.step_d != 0) {
+        voice.level = voice.sustain;
+        voice.env_state = EnvState::Decay2;
       }
     }
     EnvState::Decay2 => {
-      v.level -= v.step_d2;
-      if v.level < 0 {
-        v.level = 0;
-        v.env_state = EnvState::Done;
+      voice.level -= voice.step_d2;
+      if voice.level < 0 {
+        voice.level = 0;
+        voice.env_state = EnvState::Done;
       }
     }
     EnvState::Release => {
-      v.level -= v.step_r;
-      if v.level <= 0 {
-        v.level = 0;
-        v.env_state = EnvState::Done;
+      voice.level -= voice.step_r;
+      if voice.level <= 0 {
+        voice.level = 0;
+        voice.env_state = EnvState::Done;
       }
     }
     EnvState::Done => { /* needs to cut the loop below */ }
   }
-  if v.env_state == EnvState::Done {
-    v.live = false;
+  if voice.env_state == EnvState::Done {
+    voice.live = false;
     continue;
   }
 }
 ```
 
-```rust fade and glide a drum voice
-if v.drum {
-  v.vol += v.fade;
-  if v.vol < 0 {
-    v.vol = 0;
-    if v.fade != 0 {
-      v.live = false;
-      continue;
-    }
+The fade is added to the volume at each sample. A volume below 0 is set to 0, and a voice that has a fade is then cut.
+
+```rust ramp the volume of the drum voice
+voice.vol += voice.fade;
+if voice.vol < 0 {
+  voice.vol = 0;
+  if voice.fade != 0 {
+    voice.live = false;
+    continue;
   }
-  v.gl_acc += v.glide;
-  if v.life > 0 {
-    v.life -= 1;
-    if v.life < 1 {
-      v.live = false;
-      continue;
-    }
+}
+```
+
+The life is the number of samples until the voice is cut, and 0 means unlimited. Each sample takes one off, and the voice is cut when none are left.
+
+```rust count down the life of the drum voice
+if voice.life > 0 {
+  voice.life -= 1;
+  if voice.life < 1 {
+    voice.live = false;
+    continue;
   }
 }
 ```
 
 The sample gets the volume, the expression, the envelope and the pan.
 
-```rust scale the sample and add it to the mix
-let acc = self.gen_sample(vi);
-let v = &self.voices[vi];
-let mut a = acc as i64;
-a = (a * (v.vol >> 16) as i64) >> 7;
-a = (a * v.expr as i64) >> 7;
-if v.has_env {
-  a = (((v.level >> 13) as i64) * a) >> 16;
+```rust add the sample of the voice to `left` and `right`
+let acc = self.gen_sample(slot);
+let voice = &self.voices[slot];
+let mut amp = acc as i64;
+amp = (amp * (voice.vol >> 16) as i64) >> 7;
+amp = (amp * voice.expr as i64) >> 7;
+if voice.has_env {
+  amp = (((voice.level >> 13) as i64) * amp) >> 16;
 }
-let (vl, vr) = ((v.pan_l as i64 * a) >> 7, (v.pan_r as i64 * a) >> 7);
-l += vl as i32;
-r += vr as i32;
+let (lshare, rshare) = (
+  (voice.pan_l as i64 * amp) >> 7,
+  (voice.pan_r as i64 * amp) >> 7,
+);
+left += lshare as i32;
+right += rshare as i32;
 ```
 
-The sum gets the master volume (127, shifted by 8) and the optional mono mix, then a gain of 0.85. The result is clipped to ±32767.
+The sum gets the master volume (127, shifted by 8) and the optional mono mix.
 
-```rust apply the master volume and clip
-l = (l * self.master) >> 8;
-r = (r * self.master) >> 8;
+```rust apply the master volume and the mono mix
+left = (left * self.master) >> 8;
+right = (right * self.master) >> 8;
 if self.mono {
-  let m = (l + r) >> 1;
-  l = m;
-  r = m;
+  let mid = (left + right) >> 1;
+  left = mid;
+  right = mid;
 }
-let out = [(l as f64 * 0.85).trunc(), (r as f64 * 0.85).trunc()];
+```
+
+Then it gets a gain of 0.85. The result is clipped to ±32767.
+
+```rust apply the gain and clip the sum
+let out = [(left as f64 * 0.85).trunc(), (right as f64 * 0.85).trunc()];
 (
   out[0].clamp(-32767.0, 32767.0) as i32,
   out[1].clamp(-32767.0, 32767.0) as i32,
@@ -1804,130 +1754,140 @@ let out = [(l as f64 * 0.85).trunc(), (r as f64 * 0.85).trunc()];
 
 The `f32` output is in the range -1 to 1, and `out` must have an even length.
 
-```rust render floating point samples
+```rust function Synth::render(out)
 pub fn render(&mut self, out: &mut [f32]) {
-  for f in out.chunks_exact_mut(2) {
-    let (l, r) = self.tick();
-    f[0] = l as f32 / 32768.0;
-    f[1] = r as f32 / 32768.0;
+  for frame in out.chunks_exact_mut(2) {
+    let (left, right) = self.tick();
+    frame[0] = left as f32 / 32768.0;
+    frame[1] = right as f32 / 32768.0;
   }
 }
 ```
 
 ### The oscillator
 
-A wave has 32 samples. The oscillator holds each sample for 1/32 of the wave period. For high notes, one output sample covers more than one wave step. The code then [takes the average](#integratethestepsinsidethewindow) over the time of the output sample, which is a box filter.
+A wave has 32 samples. The oscillator holds each sample for 1/32 of the wave period. For high notes, one output sample covers more than one wave step. The code then [takes the average](#functionsynth::gensample(slot)) over the time of the output sample, which is a box filter.
 
 .. raw:: html
 
    <figure><img src="img/boxfilter.svg" alt="Twelve output samples over a stepped wave whose steps are 0.717 samples long. Each output value is the average of the steps inside its sample window."><figcaption>Figure 4. Area averaging: wave 7 at key 96 and 48000 Hz, computed by the engine.</figcaption></figure>
 
-A step to the next wave sample also applies the changes that wait for the start of a wave cycle.
+A step to the next wave sample also applies the changes that wait for the start of a wave cycle. The index wraps at 32 because a wave has 32 samples. A new voice starts at -1 so that its first step is index 0, the start of a cycle.
 
-```rust step a voice to its next wave sample
-fn advance(&mut self, vi: usize, draw: bool) {
+```rust function Synth::advance(slot, draw)
+fn advance(&mut self, slot: usize, draw: bool) {
   let rate = self.rate as f32;
-  let noise_val = if self.voices[vi].kind == Kind::Noise && draw {
+  let noise_val = if self.voices[slot].kind == Kind::Noise && draw {
     Some(self.rand())
   } else {
     None
   };
-  let bend = self.bend_cents(self.voices[vi].ch);
-  let v = &mut self.voices[vi];
-  @{apply pending changes at the start of the wave}
-  @{load the noise value or the wave sample}
+  let bend = self.bend_cents(self.voices[slot].channel);
+  let voice = &mut self.voices[slot];
+  voice.idx = (voice.idx + 1) % 32;
+  if voice.idx == 0 {
+    @{take the pending expression and pan}
+    @{compute the pitch again}
+  }
+  @{set the value and the length of the step}
 }
 ```
 
-Once per cycle, at index 0, the voice takes its new expression and pan, and computes its pitch again from bend, detune, vibrato and glide. Wave voices and noise voices do this alike. The vibrato is a sine with a divisor of `rate * 0.025`, about 6.4 Hz.
+Once per cycle, at index 0, the voice takes its new expression and pan.
 
-```rust apply pending changes at the start of the wave
-v.idx += 1;
-if v.idx >= 32 {
-  v.idx = 0;
+```rust take the pending expression and pan
+if let Some(expr) = voice.pend_expr.take() {
+  voice.expr = expr;
 }
-if v.idx == 0 {
-  if let Some(e) = v.pend_expr.take() {
-    v.expr = e;
-  }
-  if let Some(p) = v.pend_pan.take() {
-    v.pan_r = p;
-    v.pan_l = 127 - p;
-  }
-  let vib = if v.vib_start >= 0 && (v.age as i64) > v.vib_start {
-    ((v.age as i64 - v.vib_start) as f32 / (rate * 0.025)).sin() * v.vib_depth
-  } else {
-    0.0
-  };
-  v.freq = cents_freq(v.key, bend + v.detune + vib + v.gl_acc, v.octave);
-  v.period = rate / v.freq;
+if let Some(pan) = voice.pend_pan.take() {
+  voice.pan_r = pan;
+  voice.pan_l = 127 - pan;
 }
+```
+
+It also computes its pitch again from bend, detune, vibrato and glide. Wave voices and noise voices do this alike. The vibrato is a sine with a divisor of `rate * 0.025`, about 6.4 Hz.
+
+```rust compute the pitch again
+let vib = if voice.vib_start >= 0 && (voice.age as i64) > voice.vib_start {
+  ((voice.age as i64 - voice.vib_start) as f32 / (rate * 0.025)).sin()
+    * voice.vib_depth
+} else {
+  0.0
+};
+voice.freq = cents_freq(
+  voice.key,
+  bend + voice.detune + vib + voice.gl_acc,
+  voice.octave,
+);
+voice.period = rate / voice.freq;
 ```
 
 A noise voice gets a new random value only when the caller asks for one, on the first step inside an output sample. Its period moves forward in both cases. The minimum of 0.001 stops an endless loop if a period is zero.
 
-```rust load the noise value or the wave sample
-if v.kind == Kind::Noise {
-  if let Some(n) = noise_val {
-    v.cur = n as f32;
+```rust set the value and the length of the step
+if voice.kind == Kind::Noise {
+  if let Some(noise) = noise_val {
+    voice.cur = noise as f32;
   }
-  v.remain = v.period.max(1e-3);
+  voice.remain = voice.period.max(1e-3);
   return;
 }
-v.cur = v.wave[v.idx as usize] as f32;
-v.remain = (v.period * 0.03125).max(1e-3);
+voice.cur = voice.wave[voice.idx as usize] as f32;
+voice.remain = (voice.period * 0.03125).max(1e-3);
 ```
 
-```rust average the wave over one output sample
-fn gen_sample(&mut self, vi: usize) -> f32 {
-  @{return the held value when the step is long}
-  @{take one new noise value per output sample}
-  @{integrate the steps inside the window}
+`remain` is how many output samples the current value `cur` still lasts. [`advance`](#functionsynth::advance(slot,draw)) sets it to the length of one step: 1/32 of the period for a wave, a whole period for a noise voice. Each output sample uses up 1.0 of it.
+
+```rust function Synth::gen_sample(slot)
+fn gen_sample(&mut self, slot: usize) -> f32 {
+  if self.voices[slot].remain > 1.0 {
+    @{keep the current value for this output sample}
+  }
+  if self.voices[slot].kind == Kind::Noise {
+    @{take the last of the new random values}
+  }
+  @{average the wave steps over the output sample}
 }
 ```
 
-This is the fast case: the current value lasts past this output sample.
+The fast case comes first: the current value lasts past this output sample.
 
-```rust return the held value when the step is long
-if self.voices[vi].remain > 1.0 {
-  let v = &mut self.voices[vi];
-  v.remain -= 1.0;
-  return v.cur;
-}
+```rust keep the current value for this output sample
+let voice = &mut self.voices[slot];
+voice.remain -= 1.0;
+return voice.cur;
 ```
 
 Noise is not averaged. Each output sample uses one new random value, and the last one wins.
 
-```rust take one new noise value per output sample
-if self.voices[vi].kind == Kind::Noise {
-  let mut t = 1.0 - self.voices[vi].remain;
-  let mut first = true;
-  while t > 0.0 {
-    self.advance(vi, first);
-    first = false;
-    t -= self.voices[vi].remain;
-  }
-  let v = &mut self.voices[vi];
-  v.remain = -t;
-  return v.cur;
+```rust take the last of the new random values
+let mut left = 1.0 - self.voices[slot].remain;
+let mut first = true;
+while left > 0.0 {
+  self.advance(slot, first);
+  first = false;
+  left -= self.voices[slot].remain;
 }
+let voice = &mut self.voices[slot];
+voice.remain = -left;
+return voice.cur;
 ```
 
 For a wave, the loop adds each value times the part of the window that it covers, until the window is full.
 
-```rust integrate the steps inside the window
-let mut t = 1.0f32;
+```rust average the wave steps over the output sample
+let mut left = 1.0f32;
 let mut acc = 0.0f32;
 loop {
-  let v = &mut self.voices[vi];
-  if v.remain >= t {
-    acc += v.cur * t;
-    v.remain -= t;
+  let voice = &mut self.voices[slot];
+  if voice.remain >= left {
+    acc += voice.cur * left;
+    voice.remain -= left;
     break;
   }
-  acc += v.cur * v.remain;
-  t -= v.remain;
-  self.advance(vi, true);
+  acc += voice.cur * voice.remain;
+  left -= voice.remain;
+  self.advance(slot, true);
 }
 acc
 ```
@@ -1937,49 +1897,49 @@ acc
 The noise generator is the Mersenne Twister MT19937, with the 1998 seeding.
 
 ```rust declare the Mersenne Twister state
-struct Mt {
-  mt: [u32; 624],
-  mti: usize,
+struct Twister {
+  state: [u32; 624],
+  index: usize,
 }
 ```
 
 ```rust implement the Mersenne Twister
-impl Mt {
-  @{seed the generator}
-  @{produce the next number}
+impl Twister {
+  @{function Twister::new()}
+  @{function Twister::next()}
 }
 ```
 
 Each word takes the top half of two steps.
 
-```rust seed the generator
+```rust function Twister::new()
 fn new() -> Self {
-  let mut mt = [0u32; 624];
+  let mut state = [0u32; 624];
   let mut seed: u32 = 0x1105;
-  for m in mt.iter_mut() {
-    *m = seed & 0xffff0000;
+  for word in state.iter_mut() {
+    *word = seed & 0xffff0000;
     seed = seed.wrapping_mul(69069).wrapping_add(1);
-    *m |= (seed & 0xffff0000) >> 16;
+    *word |= (seed & 0xffff0000) >> 16;
     seed = seed.wrapping_mul(69069).wrapping_add(1);
   }
-  Mt { mt, mti: 624 }
+  Twister { state, index: 624 }
 }
 ```
 
 When all 624 words are used, the generator makes 624 new ones. Each result is then "tempered" with four shift and mask steps.
 
-```rust produce the next number
+```rust function Twister::next()
 fn next(&mut self) -> u32 {
-  if self.mti >= 624 {
+  if self.index >= 624 {
     let mag = |y: u32| if y & 1 == 1 { 0x9908b0df } else { 0 };
     for k in 0..624 {
-      let y = (self.mt[k] & 0x80000000) | (self.mt[(k + 1) % 624] & 0x7fffffff);
-      self.mt[k] = self.mt[(k + 397) % 624] ^ (y >> 1) ^ mag(y);
+      let y = (self.state[k] & 0x80000000) | (self.state[(k + 1) % 624] & 0x7fffffff);
+      self.state[k] = self.state[(k + 397) % 624] ^ (y >> 1) ^ mag(y);
     }
-    self.mti = 0;
+    self.index = 0;
   }
-  let mut y = self.mt[self.mti];
-  self.mti += 1;
+  let mut y = self.state[self.index];
+  self.index += 1;
   y ^= y >> 11;
   y ^= (y << 7) & 0x9d2c5680;
   y ^= (y << 15) & 0xefc60000;
@@ -1994,7 +1954,7 @@ The noise value is the signed 32-bit number modulo 65535, minus 32768. The resul
 20,000,000 calls of rand(): min = -98302, max = 32766
 ```
 
-```rust draw one random noise value
+```rust function Synth::rand()
 fn rand(&mut self) -> i32 {
   (self.rng.next() as i32) % 65535 - 32768
 }
@@ -2016,14 +1976,14 @@ velocity  curve>>16  raw
    127    126  8322945
 ```
 
-```rust build the volume curve
+```rust function volume_curve()
 fn volume_curve() -> [i32; 128] {
-  let (c, k) = (8322945.0f64, 0.07086614173228346f64);
-  let mut t = [0i32; 128];
+  let (peak, slope) = (8322945.0f64, 0.07086614173228346f64);
+  let mut table = [0i32; 128];
   for i in 0..128 {
-    t[127 - i] = (c - c * (1.0 + i as f64 * k).log10()) as i32;
+    table[127 - i] = (peak - peak * (1.0 + i as f64 * slope).log10()) as i32;
   }
-  t
+  table
 }
 ```
 
@@ -2039,26 +1999,26 @@ The header of a file with 862800 frames at 48000 Hz:
 00000020: 0400 1000 6461 7461 40a9 3400      ....data@.4.
 ```
 
-```rust write WAV file bytes
+```rust function wav_bytes(pcm, rate)
 pub fn wav_bytes(pcm: &[i16], rate: u32) -> Vec<u8> {
-  let n = (pcm.len() * 2) as u32;
-  let mut b = Vec::with_capacity(44 + n as usize);
-  b.extend_from_slice(b"RIFF");
-  b.extend_from_slice(&(36 + n).to_le_bytes());
-  b.extend_from_slice(b"WAVEfmt ");
-  b.extend_from_slice(&16u32.to_le_bytes());
-  b.extend_from_slice(&1u16.to_le_bytes());
-  b.extend_from_slice(&2u16.to_le_bytes());
-  b.extend_from_slice(&rate.to_le_bytes());
-  b.extend_from_slice(&(rate * 4).to_le_bytes());
-  b.extend_from_slice(&4u16.to_le_bytes());
-  b.extend_from_slice(&16u16.to_le_bytes());
-  b.extend_from_slice(b"data");
-  b.extend_from_slice(&n.to_le_bytes());
-  for s in pcm {
-    b.extend_from_slice(&s.to_le_bytes());
+  let size = (pcm.len() * 2) as u32;
+  let mut bytes = Vec::with_capacity(44 + size as usize);
+  bytes.extend_from_slice(b"RIFF");
+  bytes.extend_from_slice(&(36 + size).to_le_bytes());
+  bytes.extend_from_slice(b"WAVEfmt ");
+  bytes.extend_from_slice(&16u32.to_le_bytes());
+  bytes.extend_from_slice(&1u16.to_le_bytes());
+  bytes.extend_from_slice(&2u16.to_le_bytes());
+  bytes.extend_from_slice(&rate.to_le_bytes());
+  bytes.extend_from_slice(&(rate * 4).to_le_bytes());
+  bytes.extend_from_slice(&4u16.to_le_bytes());
+  bytes.extend_from_slice(&16u16.to_le_bytes());
+  bytes.extend_from_slice(b"data");
+  bytes.extend_from_slice(&size.to_le_bytes());
+  for sample in pcm {
+    bytes.extend_from_slice(&sample.to_le_bytes());
   }
-  b
+  bytes
 }
 ```
 
@@ -2609,9 +2569,9 @@ pub const ENVS: [[u32; 5]; 128] = [
 use xscc::smf;
 use xscc::{Detune, Synth};
 
-@{read the value after an option}
-@{render a file from the command line}
-@{start the program}
+@{function arg_val(args, name)}
+@{function cli_render(args)}
+@{function main()}
 ```
 
 ```rust /src/smf.rs
@@ -2619,13 +2579,16 @@ use crate::Synth;
 
 @{declare a timed message}
 @{declare a song}
-@{time the events in whole samples per tick}
-@{read big-endian and variable-length numbers}
-@{parse a MIDI file}
-@{send one message to the synth}
+@{function Song::times_for_rate(rate)}
+@{function be16(bytes)}
+@{function be32(bytes)}
+
+@{function vlq(data, pos)}
+@{function parse(data)}
+@{function apply(synth, msg)}
 @{declare the player}
 @{implement the player}
-@{render a whole song offline}
+@{function render_song(song, synth, tail)}
 ```
 
 ```rust /src/lib.rs
@@ -2634,19 +2597,19 @@ pub mod smf;
 use data::{ENVS, SETS, WAVES};
 
 @{set the engine constants}
-@{look up the frequency of a key}
-@{bend a frequency by cents}
-@{build the volume curve}
+@{function key_freq(note, oct)}
+@{function cents_freq(note, cents, oct)}
+@{function volume_curve()}
 @{declare the Mersenne Twister state}
 @{implement the Mersenne Twister}
 @{declare the voice kinds and the envelope states}
 @{declare a voice}
-@{make an idle voice}
+@{function Voice::idle()}
 @{declare a MIDI channel}
 @{declare the auto detune choices}
 @{declare the synth}
 @{implement the synthesizer}
-@{write WAV file bytes}
+@{function wav_bytes(pcm, rate)}
 ```
 
 ```rust /src/data.rs
