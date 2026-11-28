@@ -276,6 +276,14 @@ proc toToc(weaved: string): string =
       "</a>"
   result &= "</li></ol>".repeat(levels.len)
 
+proc toIndex(weaved: string): string =
+  result = "<ul class=\"block-index\">"
+  for m in weaved.findAll(codeBlockEntryPtn):
+    result &=
+      "<li><a href=\"" & weaved[m.group(0)] & "\">" &
+      weaved[m.group(1)] & "</a></li>"
+  result &= "</ul>"
+
 proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string = ""): string =
   const defaultTemp = staticRead("default.html")
 
@@ -287,11 +295,13 @@ proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string 
   # <!-- TITLE --> is replaced with the source file name.
   # <!-- BODY --> is replaced with the body of the document.
   # <!-- TOC --> is replaced with the table of contents.
-  # The spellings need to exact.
+  # <!-- INDEX --> is replaced with the code block index.
+  # The spellings need to be exact.
 
   return temp
     .replace("<!-- TITLE -->", title)
     .replace("<!-- TOC -->", weaved.toToc())
+    .replace("<!-- INDEX -->", weaved.toIndex())
     .replace("<!-- BODY -->", weaved)
 
 proc displayBlocks(blocks: seq[Block]) =

@@ -140,7 +140,10 @@ if args["blocks"].to_bool():
 </ul><div class="code-block language-nim" id="regexpatterns"><header class="block-title"><a href="#regexpatterns">regex patterns</a></header><pre><code class="cb-content">const
   codeBlockPtn = re2"^```$|^```(\w+)$|^```(\w+)\s+(.+)$|^```\s+(.+)$"
   codeBlockRefPtn = re2"(?m)^([ \t]*?)(@\{(.+?)\})"
-  codeBlockRefEscapePtn = re2"(?m)^([ \t]*?)\\(\\*@\{)"</code></pre><footer class="used-by">Used by <a href="#constants">constants</a> </footer></div><p>The two types of blocks in the markdown document live separately and cannot be nested, i.e. no code blocks in prose blocks and vice versa, no code blocks within code blocks, etc. On every line, when one of the code block patterns are found, a switch that asks &quot;is the current block a code block?&quot;, is toggled.</p><div class="code-block language-nim" id="parsealineandmakenewblocks"><header class="block-title"><a href="#parsealineandmakenewblocks">parse a line and make new blocks</a></header><pre><code class="cb-content">if (var m: RegexMatch2; line.match(codeBlockPtn, m)):
+  codeBlockRefEscapePtn = re2"(?m)^([ \t]*?)\\(\\*@\{)"</code></pre><footer class="used-by">Used by <a href="#constants">constants</a> </footer></div><p>These ones are different—they apply to the HTML, not the markdown source. Since the <a class="reference external" href="#preparingthehtmloutput">table of contents</a> are processed over the <em>weaved</em> output, it grabs the headings of every element that had been processed in order to turn them into list items.</p><div class="code-block language-nim" id="htmlregexpatterns"><header class="block-title"><a href="#htmlregexpatterns">html regex patterns</a></header><pre><code class="cb-content">const
+  tocEntryPtn = re2"""&lt;h([1-6]) id="([^"]*)"&gt;(.*?)&lt;/h[1-6]&gt;"""
+  </code><code class="cb-reference"><a href="#codeblockregexpattern">@{code block regex pattern}</a></code><code class="cb-content">
+  linkTagPtn = re2"&lt;/?a\b[^&gt;]*&gt;"</code></pre><footer class="used-by">Used by <a href="#constants">constants</a> </footer></div><p>The two types of blocks in the markdown document live separately and cannot be nested, i.e. no code blocks in prose blocks and vice versa, no code blocks within code blocks, etc. On every line, when one of the code block patterns are found, a switch that asks &quot;is the current block a code block?&quot;, is toggled.</p><div class="code-block language-nim" id="parsealineandmakenewblocks"><header class="block-title"><a href="#parsealineandmakenewblocks">parse a line and make new blocks</a></header><pre><code class="cb-content">if (var m: RegexMatch2; line.match(codeBlockPtn, m)):
   totalBlocks.addBlock(
     (if isCodeBlock: Code else: Prose),
     contentBuffer,
@@ -302,7 +305,7 @@ else:
 ) &amp; "\"&gt;" &amp;
   "&lt;pre&gt;&lt;code class=\"cb-content\"&gt;" &amp;
     escapedCode &amp;
-  "&lt;/code&gt;&lt;/pre&gt;"</code></pre><footer class="used-by">Used by <a href="#codeblockhtmlstart">code block html start</a> </footer></div><div class="code-block language-nim" id="codeblockhtmlend"><header class="block-title"><a href="#codeblockhtmlend">code block html end</a></header><pre><code class="cb-content">"&lt;/div&gt;"</code></pre><footer class="used-by">Used by <a href="#convertacodeblockintohtml">convert a code block into html</a> </footer></div><p>The backlinks list take advantage of the whole block reference-counting thing from earlier. It can help navigate back and forth between sections of code, answering the question of &quot;Hmm, where is <em>this</em> used?&quot;</p><div class="code-block language-nim" id="generatebacklinkslistforhtmlcodeblock"><header class="block-title"><a href="#generatebacklinkslistforhtmlcodeblock">generate backlinks list for html code block</a></header><pre><code class="cb-content">generatedHtml &amp;= "&lt;footer class=\"used-by\"&gt;Used by "
+  "&lt;/code&gt;&lt;/pre&gt;"</code></pre><footer class="used-by">Used by <a href="#codeblockhtmlstart">code block html start</a> </footer></div><div class="code-block language-nim" id="codeblockhtmlend"><header class="block-title"><a href="#codeblockhtmlend">code block html end</a></header><pre><code class="cb-content">"&lt;/div&gt;"</code></pre><footer class="used-by">Used by <a href="#convertacodeblockintohtml">convert a code block into html</a> </footer></div><p>This code block pattern is used by the <a class="reference external" href="#generating-the-code-block-index">code block index generator</a>, I'm putting it here so that maybe I can edit the emission and filtering together...</p><div class="code-block language-nim" id="codeblockregexpattern"><header class="block-title"><a href="#codeblockregexpattern">code block regex pattern</a></header><pre><code class="cb-content">codeBlockEntryPtn = re2"""&lt;header class="block-title"&gt;&lt;a href="#(.*?)"&gt;(.*?)&lt;/a&gt;&lt;/header&gt;"""</code></pre><footer class="used-by">Used by <a href="#htmlregexpatterns">html regex patterns</a> </footer></div><p>The backlinks list take advantage of the whole block reference-counting thing from earlier. It can help navigate back and forth between sections of code, answering the question of &quot;Hmm, where is <em>this</em> used?&quot;</p><div class="code-block language-nim" id="generatebacklinkslistforhtmlcodeblock"><header class="block-title"><a href="#generatebacklinkslistforhtmlcodeblock">generate backlinks list for html code block</a></header><pre><code class="cb-content">generatedHtml &amp;= "&lt;footer class=\"used-by\"&gt;Used by "
 
 for i in reflist[txblock.name].keys:
   let normI = i.toHtmlId()
@@ -310,7 +313,35 @@ for i in reflist[txblock.name].keys:
     "&lt;a href=\"#" &amp; normI &amp; "\"&gt;" &amp; i &amp;
     # " &amp;times; " &amp; $(reflist[txblock.name][i]) &amp;
     "&lt;/a&gt; "
-generatedHtml &amp;= "&lt;/footer&gt;"</code></pre><footer class="used-by">Used by <a href="#convertacodeblockintohtml">convert a code block into html</a> </footer></div><h4 id="preparing-the-html-output">Preparing the HTML output</h4><p>What I have so far is the raw HTML of every block, now I just have to wrap it into a useable HTML document. And for this I'll want a template approach. The template must have both <tt class="docutils literal"><span class="pre">&lt;!-- TITLE --&gt;</span></tt> and <tt class="docutils literal"><span class="pre">&lt;!-- BODY --&gt;</span></tt> for it to be useable. If a template is not provided, it will just fall back onto a minimal, default one.</p><div class="code-block language-nim" id="insertweavedintohtmltemplate"><header class="block-title"><a href="#insertweavedintohtmltemplate">insert weaved into html template</a></header><pre><code class="cb-content">proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string = ""): string =
+generatedHtml &amp;= "&lt;/footer&gt;"</code></pre><footer class="used-by">Used by <a href="#convertacodeblockintohtml">convert a code block into html</a> </footer></div><h4 id="generating-the-table-of-contents">Generating the table of contents</h4><p>The table of contents lists only the Markdown headers.</p><div class="code-block language-nim" id="tableofcontentsfunction"><header class="block-title"><a href="#tableofcontentsfunction">table of contents function</a></header><pre><code class="cb-content">proc toToc(weaved: string): string =
+  var
+    levels: seq[int] = @[]
+    curLevel = 0
+  for m in weaved.findAll(tocEntryPtn):
+    let level = parseInt(weaved[m.group(0)])
+    </code><code class="cb-reference"><a href="#startanewlistlevel,orendone">@{start a new list level, or end one}</a></code><code class="cb-content">
+    </code><code class="cb-reference"><a href="#appendthecurrentitem">@{append the current item}</a></code><code class="cb-content">
+  </code><code class="cb-reference"><a href="#closeoutthelist">@{close out the list}</a></code><code class="cb-content"></code></pre><footer class="used-by">Used by <a href="#functions">functions</a> </footer></div><p>A bit circuitous, but this handles the case where a nested list has to be started (e.g. the heading level is greater than the current one) or we're just starting out the TOC.</p><div class="code-block language-nim" id="startanewlistlevel,orendone"><header class="block-title"><a href="#startanewlistlevel,orendone">start a new list level, or end one</a></header><pre><code class="cb-content">if levels.len == 0 or level &gt; levels[^1]:
+  result &amp;= "&lt;ol" &amp; (if levels.len == 0: " class=\"toc\" " else: "") &amp; "&gt;"
+  levels.add level
+else:
+  while levels.len &gt; 1 and levels[^2] &gt;= level:
+    result &amp;= "&lt;/li&gt;&lt;/ol&gt;"
+    levels.setLen(levels.len - 1)
+  result &amp;= "&lt;/li&gt;"
+  levels[^1] = level</code></pre><footer class="used-by">Used by <a href="#tableofcontentsfunction">table of contents function</a> </footer></div><div class="code-block language-nim" id="appendthecurrentitem"><header class="block-title"><a href="#appendthecurrentitem">append the current item</a></header><pre><code class="cb-content">result &amp;=
+  "&lt;li&gt;&lt;a href=\"#" &amp;
+  weaved[m.group(1)] &amp; "\"&gt;" &amp;
+  weaved[m.group(2)].replace(linkTagPtn, "") &amp;
+  "&lt;/a&gt;"</code></pre><footer class="used-by">Used by <a href="#tableofcontentsfunction">table of contents function</a> </footer></div><p>And we have to close everything out all at once.</p><div class="code-block language-nim" id="closeoutthelist"><header class="block-title"><a href="#closeoutthelist">close out the list</a></header><pre><code class="cb-content">result &amp;= "&lt;/li&gt;&lt;/ol&gt;".repeat(levels.len)</code></pre><footer class="used-by">Used by <a href="#tableofcontentsfunction">table of contents function</a> </footer></div><h4 id="generating-the-code-block-index">Generating the code block index</h4><p>Now initially I wanted the index to be alongside the TOC, but there's a good chance that it &quot;pollutes&quot; the TOC list, and besides it's probably more useful to have the index be its own thing anyway.</p>
+<p>As to why they're an <em>unordered</em> list, well, again, the whole thing with this tool is that code blocks are hyperlinked together and referred to by name, so idk how numbers could help.</p><div class="code-block language-nim" id="indexlistingfunction"><header class="block-title"><a href="#indexlistingfunction">index listing function</a></header><pre><code class="cb-content">proc toIndex(weaved: string): string =
+  result = "&lt;ul class=\"block-index\"&gt;"
+  for m in weaved.findAll(codeBlockEntryPtn):
+    result &amp;=
+      "&lt;li&gt;&lt;a href=\"" &amp; weaved[m.group(0)] &amp; "\"&gt;" &amp;
+      weaved[m.group(1)] &amp; "&lt;/a&gt;&lt;/li&gt;"
+  result &amp;= "&lt;/ul&gt;"</code></pre><footer class="used-by">Used by <a href="#functions">functions</a> </footer></div><h4 id="preparing-the-html-output">Preparing the HTML output</h4><p>What I have so far is the raw HTML of every block, now I just have to wrap it into a useable HTML document. And for this I'll want a template approach. The template must have both <tt class="docutils literal"><span class="pre">&lt;!-- TITLE --&gt;</span></tt> and <tt class="docutils literal"><span class="pre">&lt;!-- BODY --&gt;</span></tt> for it to be useable. If a template is not provided, it will just fall back onto a minimal, default one.</p>
+<p><tt class="docutils literal"><span class="pre">&lt;!-- TOC --&gt;</span></tt> and <tt class="docutils literal"><span class="pre">&lt;!-- INDEX --&gt;</span></tt> are optional. However, these are a property of the HTML, and not of the literate program. So if you want your layout to look like: opening paragraph, then TOC, then contents... well you're gonna need your opening paragraph to be baked into the HTML. Sorry about that.</p><div class="code-block language-nim" id="insertweavedintohtmltemplate"><header class="block-title"><a href="#insertweavedintohtmltemplate">insert weaved into html template</a></header><pre><code class="cb-content">proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string = ""): string =
   const defaultTemp = staticRead("default.html")
 
   let temp = (
@@ -320,9 +351,15 @@ generatedHtml &amp;= "&lt;/footer&gt;"</code></pre><footer class="used-by">Used 
 
   # &lt;!-- TITLE --&gt; is replaced with the source file name.
   # &lt;!-- BODY --&gt; is replaced with the body of the document.
-  # The spellings need to exact.
+  # &lt;!-- TOC --&gt; is replaced with the table of contents.
+  # &lt;!-- INDEX --&gt; is replaced with the code block index.
+  # The spellings need to be exact.
 
-  return temp.replace("&lt;!-- TITLE --&gt;", title).replace("&lt;!-- BODY --&gt;", weaved)</code></pre><footer class="used-by">Used by <a href="#functions">functions</a> </footer></div><p>This is the default HTML template, you can find it in the source under <tt class="docutils literal"><span class="pre">src/default.html</span></tt>. For styling, it assumes a <tt class="docutils literal"><span class="pre">css/screen.css</span></tt> and <tt class="docutils literal"><span class="pre">css/print.css</span></tt> to be available from the point of view of the rendered HTML file.</p><div class="code-block language-html" id="/src/default.html"><header class="block-title"><a href="#/src/default.html">/src/default.html</a></header><pre><code class="cb-content">&lt;!DOCTYPE html&gt;
+  return temp
+    .replace("&lt;!-- TITLE --&gt;", title)
+    .replace("&lt;!-- TOC --&gt;", weaved.toToc())
+    .replace("&lt;!-- INDEX --&gt;", weaved.toIndex())
+    .replace("&lt;!-- BODY --&gt;", weaved)</code></pre><footer class="used-by">Used by <a href="#functions">functions</a> </footer></div><p>This is the default HTML template, you can find it in the source under <tt class="docutils literal"><span class="pre">src/default.html</span></tt>. For styling, it assumes a <tt class="docutils literal"><span class="pre">css/screen.css</span></tt> and <tt class="docutils literal"><span class="pre">css/print.css</span></tt> to be available from the point of view of the rendered HTML file.</p><div class="code-block language-html" id="/src/default.html"><header class="block-title"><a href="#/src/default.html">/src/default.html</a></header><pre><code class="cb-content">&lt;!DOCTYPE html&gt;
 &lt;html&gt;
   &lt;head&gt;
     &lt;meta charset="utf-8"&gt;
@@ -413,7 +450,9 @@ when is_main_module:
   </code><code class="cb-reference"><a href="#mainprogram">@{main program}</a></code><code class="cb-content"></code></pre></div><div class="code-block language-nim" id="imports"><header class="block-title"><a href="#imports">imports</a></header><pre><code class="cb-content">import regex
 import std/[strutils, tables, strtabs, os]
 import packages/docutils/[rst, rstgen]
-import docopt</code></pre><footer class="used-by">Used by <a href="#/src/nailit.nim">/src/nailit.nim</a> </footer></div><div class="code-block language-nim" id="types"><header class="block-title"><a href="#types">types</a></header><pre><code class="cb-content"></code><code class="cb-reference"><a href="#blocktypedefinition">@{block type definition}</a></code><code class="cb-content"></code></pre><footer class="used-by">Used by <a href="#/src/nailit.nim">/src/nailit.nim</a> </footer></div><div class="code-block language-nim" id="constants"><header class="block-title"><a href="#constants">constants</a></header><pre><code class="cb-content"></code><code class="cb-reference"><a href="#regexpatterns">@{regex patterns}</a></code><code class="cb-content"></code></pre><footer class="used-by">Used by <a href="#/src/nailit.nim">/src/nailit.nim</a> </footer></div><div class="code-block language-nim" id="functions"><header class="block-title"><a href="#functions">functions</a></header><pre><code class="cb-content"></code><code class="cb-reference"><a href="#functiontonormalizelabels">@{function to normalize labels}</a></code><code class="cb-content">
+import docopt</code></pre><footer class="used-by">Used by <a href="#/src/nailit.nim">/src/nailit.nim</a> </footer></div><div class="code-block language-nim" id="types"><header class="block-title"><a href="#types">types</a></header><pre><code class="cb-content"></code><code class="cb-reference"><a href="#blocktypedefinition">@{block type definition}</a></code><code class="cb-content"></code></pre><footer class="used-by">Used by <a href="#/src/nailit.nim">/src/nailit.nim</a> </footer></div><div class="code-block language-nim" id="constants"><header class="block-title"><a href="#constants">constants</a></header><pre><code class="cb-content"></code><code class="cb-reference"><a href="#regexpatterns">@{regex patterns}</a></code><code class="cb-content">
+
+</code><code class="cb-reference"><a href="#htmlregexpatterns">@{html regex patterns}</a></code><code class="cb-content"></code></pre><footer class="used-by">Used by <a href="#/src/nailit.nim">/src/nailit.nim</a> </footer></div><div class="code-block language-nim" id="functions"><header class="block-title"><a href="#functions">functions</a></header><pre><code class="cb-content"></code><code class="cb-reference"><a href="#functiontonormalizelabels">@{function to normalize labels}</a></code><code class="cb-content">
 
 </code><code class="cb-reference"><a href="#functiontodetermineifaregexmatchisempty">@{function to determine if a regex match is empty}</a></code><code class="cb-content">
 
@@ -422,6 +461,10 @@ import docopt</code></pre><footer class="used-by">Used by <a href="#/src/nailit.
 </code><code class="cb-reference"><a href="#weavefunction">@{weave function}</a></code><code class="cb-content">
 
 </code><code class="cb-reference"><a href="#tanglefunction">@{tangle function}</a></code><code class="cb-content">
+
+</code><code class="cb-reference"><a href="#tableofcontentsfunction">@{table of contents function}</a></code><code class="cb-content">
+
+</code><code class="cb-reference"><a href="#indexlistingfunction">@{index listing function}</a></code><code class="cb-content">
 
 </code><code class="cb-reference"><a href="#insertweavedintohtmltemplate">@{insert weaved into html template}</a></code><code class="cb-content">
 

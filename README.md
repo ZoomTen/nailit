@@ -210,7 +210,7 @@ These ones are different—they apply to the HTML, not the markdown source. Sinc
 ```nim html regex patterns
 const
   tocEntryPtn = re2"""<h([1-6]) id="([^"]*)">(.*?)</h[1-6]>"""
-  codeBlockEntryPtn = re2"""<header class="block-title"><a href="#(.*?)">(.*?)</a></header>"""
+  @{code block regex pattern}
   linkTagPtn = re2"</?a\b[^>]*>"
 ```
 
@@ -498,6 +498,14 @@ else:
 "</div>"
 ```
 
+This code block pattern is used by the [code block index generator](#generating-the-code-block-index), I'm putting it
+here so that maybe I can edit the emission and filtering
+together...
+
+```nim code block regex pattern
+codeBlockEntryPtn = re2"""<header class="block-title"><a href="#(.*?)">(.*?)</a></header>"""
+```
+
 The backlinks list take advantage of the whole block reference-counting thing from earlier. It can help navigate back and forth between sections of code, answering the question of "Hmm, where is *this* used?"
 
 ```nim generate backlinks list for html code block
@@ -558,9 +566,35 @@ And we have to close everything out all at once.
 result &= "</li></ol>".repeat(levels.len)
 ```
 
+#### Generating the code block index
+
+Now initially I wanted the index to be alongside the TOC, but there's a
+good chance that it "pollutes" the TOC list, and besides it's probably
+more useful to have the index be its own thing anyway.
+
+As to why they're an *unordered* list, well, again, the whole thing
+with this tool is that code blocks are hyperlinked together and
+referred to by name, so idk how numbers could help.
+
+```nim index listing function
+proc toIndex(weaved: string): string =
+  result = "<ul class=\"block-index\">"
+  for m in weaved.findAll(codeBlockEntryPtn):
+    result &=
+      "<li><a href=\"" & weaved[m.group(0)] & "\">" &
+      weaved[m.group(1)] & "</a></li>"
+  result &= "</ul>"
+```
+
 #### Preparing the HTML output
 
 What I have so far is the raw HTML of every block, now I just have to wrap it into a useable HTML document. And for this I'll want a template approach. The template must have both `<!-- TITLE -->` and `<!-- BODY -->` for it to be useable. If a template is not provided, it will just fall back onto a minimal, default one.
+
+`<!-- TOC -->` and `<!-- INDEX -->` are optional. However, these are
+a property of the HTML, and not of the literate program. So if you
+want your layout to look like: opening paragraph, then TOC, then
+contents... well you're gonna need your opening paragraph to be baked
+into the HTML. Sorry about that.
 
 ```nim insert weaved into html template
 proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string = ""): string =
@@ -574,11 +608,13 @@ proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string 
   # <!-- TITLE --> is replaced with the source file name.
   # <!-- BODY --> is replaced with the body of the document.
   # <!-- TOC --> is replaced with the table of contents.
-  # The spellings need to exact.
+  # <!-- INDEX --> is replaced with the code block index.
+  # The spellings need to be exact.
 
   return temp
     .replace("<!-- TITLE -->", title)
     .replace("<!-- TOC -->", weaved.toToc())
+    .replace("<!-- INDEX -->", weaved.toIndex())
     .replace("<!-- BODY -->", weaved)
 ```
 
@@ -765,6 +801,8 @@ import docopt
 @{tangle function}
 
 @{table of contents function}
+
+@{index listing function}
 
 @{insert weaved into html template}
 
