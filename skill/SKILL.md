@@ -20,7 +20,7 @@ Done when: every in-scope file is named, with its line count.
 
 ### 2. Read everything, from the entry point
 
-Read every in-scope file whole, starting at the entry point and following calls the way a person tracing the program would. Note each **constraint**: code that looks roundabout because of a library, a thread, a protocol or a format. Look up the external facts behind each constraint (specs, library docs) with web search and keep the URLs for a Sources section.
+Read every in-scope file whole, starting at the entry point and following calls the way a person tracing the program would. Note each **constraint**: code that looks roundabout because of a library, a thread, a protocol or a format. Look up the external facts behind each constraint (specs, library docs) with web search and keep each URL for the sentence that will state the fact.
 
 Done when:
 1. every in-scope line has been read
@@ -31,7 +31,6 @@ Done when:
 - Chapters follow the execution path from the entry point, grouped by topic.
 - First: a title, a short "what this is", and "The big picture": a two-column file table (file, job) whose names link to the file blocks (`` [`x.nim`](#/src/x.nim) ``).
 - Last chapter: the file assembly. One `/path` block per file, listing its parts as references, in order.
-- The Sources section sits *before* the last code block.
 
 Done when: every in-scope file is in the big-picture table and has a `/path` block in the last chapter.
 
@@ -41,14 +40,14 @@ Write prose and block headers by hand in a scratch template (`/tmp/<project>-nai
 
 Block rules:
 
-- **Names are steps.** Name a block for what it does, in the imperative: `draw the main menu bar`, `send the block to the sound card`. Each name is unique.
-- **Steps live in the code.** Split each block into its parts, as if explaining one part at a time: the parent lists the parts as references, and each part gets its own block and the paragraph that explains it. A part is split far enough when one paragraph explains all of it:
+- **Functions are named by signature; parts are named as steps.** A block that holds a whole function is named `function` plus its signature: `function parse(bytes)`. A part of a function is named for what it does, in the imperative, and names in backticks each variable it produces for the code after it: `` read the header into `ntrk` and `tpb` ``. Backticks, not double quotes: NailIt writes the name into `id="..."` unescaped. Each name is unique.
+- **Variables stay in view.** Every variable a block uses is local to it or visible in the block that references it: in that block's code, or in the name of one of its references.
+- **Split only when the split earns it.** Each function is one block. A part of it gets its own block only when it is longer than a screen, when it needs a paragraph and not a one-line comment, when it is a long run of field assignments that a reader skims (`` set up the voice in `v` ``), or when another chapter explains its topic. Otherwise one paragraph explains the whole block. The parent lists the parts as references:
   ```nim
   proc ui() =
     @{read the file shortcuts}
     @{draw the main menu bar}
   ```
-  Lists of *cases* (an `if`/`elif` chain, the fields of a type) stay as prose when splitting them would leave tiny blocks.
 - **Indent lives on the reference.** Dedent each block by its smallest indentation; the reference carries that indentation. No block's first line starts with spaces or tabs.
 - **Hoist scope openers.** A line that opens a scope (`withLock(lock):`, `if beginTable(...):`) sits in the same block as the references to what runs inside it. A line indented deeper than the reference just above it (a **false indent**) means an opener is hidden in the child: move it up.
 - **Blank lines match the source.** Blank lines between sibling references, and at block ends, are the source's own blank lines; put each one where it falls.
@@ -66,11 +65,16 @@ Block rules:
   ```
   Render each SVG to PNG (`inkscape x.svg --export-type=png --export-filename=x.png`) and look at it before you keep it. Append `figure img { max-width: 100%; height: auto; }` and a `figcaption` rule to `css/screen.css`.
 
+Done when: every sample is the unedited output of a command you ran, and you have looked at the PNG of every SVG in `img/`.
+
 ### 6. Link, don't cite
 
 - Prose points at in-book code with a link to its block: `(see [making a song current](#makingasongcurrent))`. The anchor is NailIt's `toHtmlId`: drop `_` and spaces, then lowercase.
 - `file:line` is only for files that are not tangled from the book.
+- An external fact links its URL inline, in the sentence that states it.
 - Drop **self-links**: a link to the block that its own paragraph introduces.
+
+Done when: `check.py` (step 7) prints empty `broken links` and `self links`.
 
 ### 7. Build and check
 
@@ -97,8 +101,7 @@ Then run the structure check: `python3 "$SKILL/check.py" <name>.md index.html`.
 Done when:
 1. no `DIFF`
 2. every list `check.py` prints is empty
-3. the figure count matches `img/`
-4. the Sources section is in `index.html`.
+3. the figure count matches `img/`.
 
 ### 8. Report
 
@@ -109,10 +112,6 @@ Say how you read the scope, the chapter order, which constraints the book explai
 Simple English in the spirit of ASD-STE100: short sentences, one idea each, active voice, present tense, the same word for the same thing throughout.
 
 Explain *why* the code is shaped the way it is; the code already says *what*.
-
-## Gotchas
-
-- **Headless screenshots of `index.html` come out blank** offline, because the template loads fonts and Prism from CDNs. Strip `<script>` and remote `<link>`/`@import` lines into a scratch copy before screenshotting.
 
 ## When the sources change
 
