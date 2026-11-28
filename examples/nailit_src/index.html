@@ -338,7 +338,7 @@ else:
   result = "&lt;ul class=\"block-index\"&gt;"
   for m in weaved.findAll(codeBlockEntryPtn):
     result &amp;=
-      "&lt;li&gt;&lt;a href=\"" &amp; weaved[m.group(0)] &amp; "\"&gt;" &amp;
+      "&lt;li&gt;&lt;a href=\"#" &amp; weaved[m.group(0)] &amp; "\"&gt;" &amp;
       weaved[m.group(1)] &amp; "&lt;/a&gt;&lt;/li&gt;"
   result &amp;= "&lt;/ul&gt;"</code></pre><footer class="used-by">Used by <a href="#functions">functions</a> </footer></div><h4 id="preparing-the-html-output">Preparing the HTML output</h4><p>What I have so far is the raw HTML of every block, now I just have to wrap it into a useable HTML document. And for this I'll want a template approach. The template must have both <tt class="docutils literal"><span class="pre">&lt;!-- TITLE --&gt;</span></tt> and <tt class="docutils literal"><span class="pre">&lt;!-- BODY --&gt;</span></tt> for it to be useable. If a template is not provided, it will just fall back onto a minimal, default one.</p>
 <p><tt class="docutils literal"><span class="pre">&lt;!-- TOC --&gt;</span></tt> and <tt class="docutils literal"><span class="pre">&lt;!-- INDEX --&gt;</span></tt> are optional. However, these are a property of the HTML, and not of the literate program. So if you want your layout to look like: opening paragraph, then TOC, then contents... well you're gonna need your opening paragraph to be baked into the HTML. Sorry about that.</p><div class="code-block language-nim" id="insertweavedintohtmltemplate"><header class="block-title"><a href="#insertweavedintohtmltemplate">insert weaved into html template</a></header><pre><code class="cb-content">proc intoHtmlTemplate(weaved: string, inputTemplate: string = "", title: string = ""): string =

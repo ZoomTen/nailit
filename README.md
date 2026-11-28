@@ -581,7 +581,7 @@ proc toIndex(weaved: string): string =
   result = "<ul class=\"block-index\">"
   for m in weaved.findAll(codeBlockEntryPtn):
     result &=
-      "<li><a href=\"" & weaved[m.group(0)] & "\">" &
+      "<li><a href=\"#" & weaved[m.group(0)] & "\">" &
       weaved[m.group(1)] & "</a></li>"
   result &= "</ul>"
 ```
