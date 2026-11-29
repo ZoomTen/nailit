@@ -40,9 +40,9 @@ Write prose and block headers by hand in a scratch template (`/tmp/<project>-nai
 
 Block rules:
 
-- **Functions are named by signature; parts are named as steps.** A block that holds a whole function is named `function` plus its signature: `function parse(bytes)`. A part of a function is named for what it does, in the imperative, and names in backticks each variable it produces for the code after it: `` read the header into `ntrk` and `tpb` ``. Backticks, not double quotes: NailIt writes the name into `id="..."` unescaped. Each name is unique.
+- **Functions are named by signature; parts are named as steps.** A block that holds a whole function is named `function` plus its signature: `function parse(bytes)`. A part of a function is named for what it does, in the imperative, and names each variable it produces for the code after it: `read the header into ntrk and tpb`. Use no delimiters in a name: no backticks (a backtick in the info string makes GitHub drop the code fence), no double or single quotes (NailIt writes the name into HTML attributes unescaped). Each name is unique.
 - **Variables stay in view.** Every variable a block uses is local to it or visible in the block that references it: in that block's code, or in the name of one of its references.
-- **Split only when the split earns it.** Each function is one block. A part of it gets its own block only when it is longer than a screen, when it needs a paragraph and not a one-line comment, when it is a long run of field assignments that a reader skims (`` set up the voice in `v` ``), or when another chapter explains its topic. Otherwise one paragraph explains the whole block. The parent lists the parts as references:
+- **Split only when the split earns it.** Each function is one block. A part of it gets its own block only when it is longer than a screen, when it needs a paragraph and not a one-line comment, when it is a long run of field assignments that a reader skims (`set up the voice in v`), or when another chapter explains its topic. Otherwise one paragraph explains the whole block. The parent lists the parts as references:
   ```nim
   proc ui() =
     @{read the file shortcuts}

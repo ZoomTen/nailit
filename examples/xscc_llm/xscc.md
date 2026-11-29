@@ -185,19 +185,19 @@ The default tempo is 500000 microseconds per beat, which is 120 beats per minute
 
 ```rust function parse(data)
 pub fn parse(data: &[u8]) -> Result<Song, String> {
-  @{find the header and read it into `midi`, `ntrk` and `tpb`}
+  @{find the header and read it into midi, ntrk and tpb}
   let mut offset = 8 + be32(&midi[4..]);
   let mut raw: Vec<(u64, usize, Msg)> = vec![]; // tick, order, msg
   let mut tempos: Vec<(u64, f64)> = vec![(0, 500000.0)];
   let mut order = 0;
   for _ in 0..ntrk {
-    @{skip chunks that are not tracks and find `end`}
-    @{read the events of one track into `raw` and `tempos`}
+    @{skip chunks that are not tracks and find end}
+    @{read the events of one track into raw and tempos}
     offset = end;
   }
   raw.sort_by_key(|entry| (entry.0, entry.1));
   tempos.sort_by_key(|tempo| tempo.0);
-  @{define `secs` to turn ticks into seconds}
+  @{define secs to turn ticks into seconds}
   let events: Vec<TimedMsg> = raw
     .into_iter()
     .map(|(tick, _, msg)| TimedMsg {
@@ -216,7 +216,7 @@ pub fn parse(data: &[u8]) -> Result<Song, String> {
 
 The header gives the number of tracks and the time division. If the top bit of the division is set, the file uses SMPTE time ([MIDI file format](https://www.personal.kent.edu/~sbirch/Music_Production/MP-II/MIDI/midi_file_format.htm)). The parser does not support that form, and uses 480 ticks per beat.
 
-```rust find the header and read it into `midi`, `ntrk` and `tpb`
+```rust find the header and read it into midi, ntrk and tpb
 let start = data
   .windows(4)
   .position(|window| window == b"MThd")
@@ -232,7 +232,7 @@ let tpb = if div & 0x8000 != 0 { 480 } else { div.max(1) } as u32;
 
 A reader must skip chunk types that it does not know ([MIDI file specification](https://foldoc.org/pub/misc/midi_file_spec)). The `min` keeps a wrong length from reading past the data.
 
-```rust skip chunks that are not tracks and find `end`
+```rust skip chunks that are not tracks and find end
 if offset + 8 > midi.len() {
   break;
 }
@@ -247,15 +247,15 @@ if id != b"MTrk" {
 
 The tick, the running status and the port start again in each track.
 
-```rust read the events of one track into `raw` and `tempos`
+```rust read the events of one track into raw and tempos
 let mut cursor = offset + 8;
 let (mut tick, mut running, mut port) = (0u64, 0u8, 0u8);
 while cursor < end {
-  @{read the delta time and the `status` byte}
+  @{read the delta time and the status byte}
   match status {
-    @{read a meta event into `tempos` and `port`}
-    @{read a system exclusive event into `raw`}
-    @{read a channel message into `raw`}
+    @{read a meta event into tempos and port}
+    @{read a system exclusive event into raw}
+    @{read a channel message into raw}
     _ => break,
   }
 }
@@ -265,7 +265,7 @@ A MIDI stream can omit a status byte that equals the one before. This is "runnin
 
 The same source says that a meta event or SysEx event cancels running status. This parser keeps it. A correct file gives the same result either way.
 
-```rust read the delta time and the `status` byte
+```rust read the delta time and the status byte
 let Some(delta) = vlq(midi, &mut cursor) else {
   break;
 };
@@ -282,7 +282,7 @@ order += 1;
 
 The parser uses three meta events. `FF 51 03` sets the tempo and `FF 2F 00` ends the track ([MIDI file format](https://www.personal.kent.edu/~sbirch/Music_Production/MP-II/MIDI/midi_file_format.htm)). `FF 21 01` selects a port for the track, so that a file can use more than 16 channels ([multi-port files](https://spessasus.github.io/spessasynth_core/extra/about-multi-port)). The older reference above does not list this event.
 
-```rust read a meta event into `tempos` and `port`
+```rust read a meta event into tempos and port
 0xff => {
   let Some(&kind) = midi.get(cursor) else { break };
   cursor += 1;
@@ -315,7 +315,7 @@ The parser uses three meta events. `FF 51 03` sets the tempo and `FF 2F 00` ends
 
 The parser keeps `F0` SysEx events, and puts the `F0` back in front of the data. It skips `F7` escape events.
 
-```rust read a system exclusive event into `raw`
+```rust read a system exclusive event into raw
 0xf0 | 0xf7 => {
   let Some(size) = vlq(midi, &mut cursor) else {
     break;
@@ -335,7 +335,7 @@ The parser keeps `F0` SysEx events, and puts the `F0` back in front of the data.
 
 Program change (`C0`) and channel pressure (`D0`) have one data byte. All other channel messages have two. Any other status byte ends the track.
 
-```rust read a channel message into `raw`
+```rust read a channel message into raw
 0x80..=0xef => {
   running = status;
   let count = if matches!(status & 0xf0, 0xc0 | 0xd0) {
@@ -364,7 +364,7 @@ Program change (`C0`) and channel pressure (`D0`) have one data byte. All other 
 
 To turn a tick into seconds, the closure walks the tempo map and adds each piece. A later tempo at the same tick wins.
 
-```rust define `secs` to turn ticks into seconds
+```rust define secs to turn ticks into seconds
 let secs = |tick: u64| -> f64 {
   let (mut time, mut last, mut micros) = (0.0, 0u64, 500000.0);
   for &(change, tempo) in &tempos {
@@ -818,7 +818,7 @@ pub enum Detune {
 
 ### The state of the synthesizer
 
-`linear_volume` replaces the logarithmic volume curve with a linear one. SCC mode always [uses a linear volume](#usetheuserwaveofsccmodein`voice`).
+`linear_volume` replaces the logarithmic volume curve with a linear one. SCC mode always [uses a linear volume](#usetheuserwaveofsccmodeinvoice).
 
 ```rust declare the synth
 pub struct Synth {
@@ -1240,14 +1240,14 @@ pub fn note_on(&mut self, channel: usize, key: u8, vel: u8) {
   @{start drum voices on channel 10}
   let slot = self.alloc();
   let mut voice = Voice::idle();
-  @{set up the voice in `voice`}
+  @{set up the voice in voice}
   let loudness = ((chan.volume as f32 * VEL_SCALE * vel as f32) as i32).clamp(0, 127);
   if self.scc_mode {
-    @{use the user wave of SCC mode in `voice`}
+    @{use the user wave of SCC mode in voice}
   } else {
-    @{load the wave with its volume and detune into `voice`}
-    @{turn the envelope `env` into steps in `voice`}
-    @{skip an instant attack in `voice`}
+    @{load the wave with its volume and detune into voice}
+    @{turn the envelope env into steps in voice}
+    @{skip an instant attack in voice}
   }
   if voice.live {
     let cents = self.bend_cents(channel) + voice.detune;
@@ -1274,7 +1274,7 @@ if drum {
 
 The voice takes its channel, key and modulation from the note. Expression and pan start as pending values, so the first wave cycle applies them.
 
-```rust set up the voice in `voice`
+```rust set up the voice in voice
 voice.live = true;
 voice.channel = channel;
 voice.key = key as i32;
@@ -1290,7 +1290,7 @@ voice.vib_start = if chan.modulation > 0 { 0 } else { -1 };
 
 In SCC mode the volume is linear, with no envelope and no detune. A program without a user wave gives a voice that is not live, so it makes no sound.
 
-```rust use the user wave of SCC mode in `voice`
+```rust use the user wave of SCC mode in voice
 voice.vol = loudness << 16; // linear in SCC mode
 match self.user_waves[chan.program as usize] {
   Some(wave) => voice.wave = wave,
@@ -1302,7 +1302,7 @@ voice.detune = 0.0;
 
 The instrument set gives the wave for the program. The engine multiplies each sample by the gain of the wave once, here, so the mixer does not need to.
 
-```rust load the wave with its volume and detune into `voice`
+```rust load the wave with its volume and detune into voice
 let widx = SETS[self.set][chan.program as usize] as usize;
 let wave = &WAVES[widx];
 for k in 0..32 {
@@ -1325,10 +1325,10 @@ The distance is different in each stage. The attack goes from 0 up to `ENV_MAX`.
 
 The release has no step here. Its distance is the level at the moment of the note off, which the engine does not know yet. So the voice keeps only the time, and [move a voice into its release](#functionsynth::release(slot)) works out the step later.
 
-```rust turn the envelope `env` into steps in `voice`
+```rust turn the envelope env into steps in voice
 let env = ENVS[chan.program as usize];
 voice.has_env = true;
-@{define `step` for a stage}
+@{define step for a stage}
 let sustain = (env[2] as i64) << 13;
 voice.sustain = sustain as i32;
 voice.step_a = step(ENV_MAX as i64, env[0]);
@@ -1345,7 +1345,7 @@ The times count samples at 44100 Hz, but the engine can run at another rate. At 
 
 `step` cuts its result twice: once in the integer division of distance by time, and once when it converts the result back to `i32` after the ratio. The cuts can change a step by a small amount, and the table shows the results after them.
 
-```rust define `step` for a stage
+```rust define step for a stage
 let ratio = self.rate as f64 / 44100.0;
 let step = |num: i64, den: u32| -> i32 {
   if den == 0 {
@@ -1368,7 +1368,7 @@ program  step_a    step_d  sustain  step_d2  release (samples @44.1k)
 
 An attack time of 0 means that the note starts at the peak. If there is no first decay either, it starts at the sustain level.
 
-```rust skip an instant attack in `voice`
+```rust skip an instant attack in voice
 if env[0] == 0 {
   voice.env_state = EnvState::Decay;
   voice.level = ENV_MAX;
@@ -1608,7 +1608,7 @@ fn tick(&mut self) -> (i32, i32) {
   for slot in (0..self.voices.len()).rev() {
     @{skip a voice that is off or still in its start delay}
     @{advance the envelope and the drum effects}
-    @{add the sample of the voice to `left` and `right`}
+    @{add the sample of the voice to left and right}
   }
   @{apply the master volume and the mono mix}
   @{apply the gain and clip the sum}
@@ -1633,7 +1633,7 @@ The envelope comes first, then the drum volume ramp, the glide and the life coun
 {
   let voice = &mut self.voices[slot];
   voice.age += 1;
-  @{step the envelope of `voice`}
+  @{step the envelope of voice}
   if voice.drum {
     @{ramp the volume of the drum voice}
     voice.gl_acc += voice.glide;
@@ -1644,7 +1644,7 @@ The envelope comes first, then the drum volume ramp, the glide and the life coun
 
 A finished envelope frees the voice.
 
-```rust step the envelope of `voice`
+```rust step the envelope of voice
 if voice.has_env {
   match voice.env_state {
     EnvState::Attack => {
@@ -1711,7 +1711,7 @@ if voice.life > 0 {
 
 The sample gets the volume, the expression, the envelope and the pan.
 
-```rust add the sample of the voice to `left` and `right`
+```rust add the sample of the voice to left and right
 let acc = self.gen_sample(slot);
 let voice = &self.voices[slot];
 let mut amp = acc as i64;
