@@ -100,7 +100,7 @@ figcaption { font-size: .9rem; color: var(--dim); text-align: center; margin-top
   display: flex;
   flex-direction: column;
   background: var(--panel);
-  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
   font-size: .85rem;
   line-height: 1.35;
 }
@@ -121,8 +121,8 @@ figcaption { font-size: .9rem; color: var(--dim); text-align: center; margin-top
 .sidebar li { margin: .2rem 0; overflow-wrap: anywhere; }
 
 @media (max-width: 70rem) {
-  body { padding-right: 0; }
-  .sidebar { position: static; width: auto; border-left: 0; border-bottom: 1px solid var(--line); }
+  body { padding-left: 0; }
+  .sidebar { position: static; width: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .sidebar nav { flex: none; max-height: 30vh; }
 }
 
