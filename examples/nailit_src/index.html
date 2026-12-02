@@ -40,12 +40,11 @@ blocks = see what blocks NailIt sees.</code></pre><footer class="used-by">Used b
 <li><tt class="docutils literal"><span class="pre">``` name of block</span></tt>: starts a block named <tt class="docutils literal"><span class="pre">name of block</span></tt> interpreted as plain text. <strong>In this form, at least one space is needed before the block's name!</strong></li>
 </ol>
 <p>Code block names that start with a <tt class="docutils literal"><span class="pre">/</span></tt> will be interpreted as file output relative to the <tt class="docutils literal"><span class="pre">destdir</span></tt> specified when invoking <tt class="docutils literal"><span class="pre">nailit tangle</span></tt>.</p>
-<p>Inside a code block, you can refer to other code blocks like so: <tt class="docutils literal"><span class="pre">@{Name of other code block}</span></tt>. They <strong>must</strong> live in its own line, with optional indentation. Indenting these references will add indentation to the inserted code block when tangling it, so you must keep that in mind when using whitespace-sensitive languages.</p>
+<p>Inside a code block, you can refer to other code blocks like so: <tt class="docutils literal"><span class="pre">@{Name of other code block}</span></tt>. They can appear anywhere in a line. Indenting these references will add indentation to the inserted code block when tangling it, so you must keep that in mind when using whitespace-sensitive languages. To write a literal <tt class="docutils literal"><span class="pre">@{</span></tt> (e.g. in examples), put a backslash before it: <tt class="docutils literal"><span class="pre">\@{</span></tt>.</p>
 <p><strong>Prose blocks</strong> are paragraphs and other stuff <em>around</em> the code blocks that explain what the code does and why it does. They are formatted as as Markdown… <a class="reference external" href="https://nim-lang.org/docs/markdown_rst.html">Nim-flavored Markdown</a>, at least. Because it uses Nim's own Markdown compiler, NailIt is relatively self-contained—you don't need an external tool for helping with the Markdown-to-HTML conversion, which is either a feature or a limitation depending on your point of view.</p>
 
 <h2 id="limitations">Limitations</h2><p>(or, what similar programs might do that NailIt doesn't do)</p>
-<ul class="simple"><li>Code block references must live in its own line.</li>
-<li>No support for multiple source files.</li>
+<ul class="simple"><li>No support for multiple source files.</li>
 <li>No support for creating multi-page output. Though, the single huge page <em>could</em> be made into one… if you print it to PDF through your browser :p</li>
 <li>No support for appending to code blocks, only replacing them (will output a warning).</li>
 <li>No support for syntax highlighting natively, although you may use a JavaScript-based solution like <a class="reference external" href="https://prismjs.com/">Prism.js</a>.</li>
@@ -135,12 +134,10 @@ if args["blocks"].to_bool():
 
   return totalBlocks</code></pre><footer class="used-by">Used by <a href="#functions">functions</a> </footer></div><p>While parsing, the program looks for these specific patterns:</p>
 <ul class="simple"><li><tt class="docutils literal"><span class="pre">codeBlockPtn</span></tt> scans for the start and end of code block <em>definitions</em>, in the 4 forms described earlier in this document.</li>
-<li><tt class="docutils literal"><span class="pre">codeBlockRefPtn</span></tt> scans for code block <em>references</em>, like <tt class="docutils literal"><span class="pre">@{named block}</span></tt>. It grabs leading spaces as well.</li>
-<li><tt class="docutils literal"><span class="pre">codeBlockRefEscapePtn</span></tt> is particularly useful for trying to escape <tt class="docutils literal"><span class="pre">@{</span></tt> for demonstration purposes: you do that by <tt class="docutils literal"><span class="pre">\@{</span></tt>.</li>
+<li><tt class="docutils literal"><span class="pre">codeBlockRefPtn</span></tt> scans for code block <em>references</em>, like <tt class="docutils literal"><span class="pre">@{named block}</span></tt>. It also grabs the escape character so it doesn't try to re-expand it when tangled.</li>
 </ul><div class="code-block language-nim" id="regexpatterns"><header class="block-title"><a href="#regexpatterns">regex patterns</a></header><pre><code class="cb-content">const
   codeBlockPtn = re2"^```$|^```(\w+)$|^```(\w+)\s+(.+)$|^```\s+(.+)$"
-  codeBlockRefPtn = re2"(?m)^([ \t]*?)(@\{(.+?)\})"
-  codeBlockRefEscapePtn = re2"(?m)^([ \t]*?)\\(\\*@\{)"</code></pre><footer class="used-by">Used by <a href="#constants">constants</a> </footer></div><p>These ones are different—they apply to the HTML, not the markdown source. Since the <a class="reference external" href="#preparingthehtmloutput">table of contents</a> are processed over the <em>weaved</em> output, it grabs the headings of every element that had been processed in order to turn them into list items.</p><div class="code-block language-nim" id="htmlregexpatterns"><header class="block-title"><a href="#htmlregexpatterns">html regex patterns</a></header><pre><code class="cb-content">const
+  codeBlockRefPtn = re2"(\\*)(@\{(.+?)\})"</code></pre><footer class="used-by">Used by <a href="#constants">constants</a> </footer></div><p>These ones are different—they apply to the HTML, not the markdown source. Since the <a class="reference external" href="#preparingthehtmloutput">table of contents</a> are processed over the <em>weaved</em> output, it grabs the headings of every element that had been processed in order to turn them into list items.</p><div class="code-block language-nim" id="htmlregexpatterns"><header class="block-title"><a href="#htmlregexpatterns">html regex patterns</a></header><pre><code class="cb-content">const
   tocEntryPtn = re2"""&lt;h([1-6]) id="([^"]*)"&gt;(.*?)&lt;/h[1-6]&gt;"""
   </code><code class="cb-reference"><a href="#codeblockregexpattern">@{code block regex pattern}</a></code><code class="cb-content">
   linkTagPtn = re2"&lt;/?a\b[^&gt;]*&gt;"</code></pre><footer class="used-by">Used by <a href="#constants">constants</a> </footer></div><p>The two types of blocks in the markdown document live separately and cannot be nested, i.e. no code blocks in prose blocks and vice versa, no code blocks within code blocks, etc. On every line, when one of the code block patterns are found, a switch that asks &quot;is the current block a code block?&quot;, is toggled.</p><div class="code-block language-nim" id="parsealineandmakenewblocks"><header class="block-title"><a href="#parsealineandmakenewblocks">parse a line and make new blocks</a></header><pre><code class="cb-content">if (var m: RegexMatch2; line.match(codeBlockPtn, m)):
@@ -238,8 +235,9 @@ quit(0)</code></pre><footer class="used-by">Used by <a href="#mainprogram">main 
     for m in txblock.content.findAll(codeBlockRefPtn):
       let keyName = txblock.content[m.captures[2]]
 
-      # skip empty names
-      if keyName.len &lt; 1: continue
+      # skip empty names and escaped refs
+      if txblock.content[m.captures[0]].len &gt; 0 or keyName.len &lt; 1:
+        continue
 
       if reflist.hasKey keyName:
         reflist[keyName].inc txblock.name
@@ -275,10 +273,12 @@ generatedHtml &amp;= (
   .replace("&amp;", "&amp;amp;")
   .replace("&lt;", "&amp;lt;")
   .replace("&gt;", "&amp;gt;")
-  .replace(codeBlockRefPtn, nameAsLink)
-  .replace(codeBlockRefEscapePtn, "$1$2")</code></pre><footer class="used-by">Used by <a href="#convertacodeblockintohtml">convert a code block into html</a> </footer></div><p>The link-replacement is done by this helper function:</p><div class="code-block language-nim" id="helperfunctiontotransformnamestolinks"><header class="block-title"><a href="#helperfunctiontotransformnamestolinks">helper function to transform names to links</a></header><pre><code class="cb-content">proc nameAsLink(m: RegexMatch2, s: string): string =
+  .replace(codeBlockRefPtn, nameAsLink)</code></pre><footer class="used-by">Used by <a href="#convertacodeblockintohtml">convert a code block into html</a> </footer></div><p>The link-replacement is done by this helper function.</p><div class="code-block language-nim" id="helperfunctiontotransformnamestolinks"><header class="block-title"><a href="#helperfunctiontotransformnamestolinks">helper function to transform names to links</a></header><pre><code class="cb-content">proc nameAsLink(m: RegexMatch2, s: string): string =
+  # remove the "escape" part of the "escaped ref"
+  if s[m.group(0)].len &gt; 0:
+    return s[m.group(0)][1 .. ^1] &amp; s[m.group(1)]
+  # then output the ref
   return
-    s[m.group(0)] &amp;
     "&lt;/code&gt;&lt;code class=\"cb-reference\"&gt;&lt;a href=\"#" &amp;
       s[m.group(2)].toHtmlId() &amp;
     "\"&gt;" &amp;
@@ -390,22 +390,26 @@ quit(0)</code></pre><footer class="used-by">Used by <a href="#mainprogram">main 
     codeBlkMap[txblock.name] = txblock.content
   of Prose:
     discard</code></pre><footer class="used-by">Used by <a href="#tanglefunction">tangle function</a> </footer></div><p>Then I'll go through the code block mappings again to replace the references with the actual content. It's done recursively, but blocks obviously can't reference itself.</p>
-<p>The references are replaced in such a way that it retains the leading spaces used for the reference in every line of the replacement. For example, if a reference <tt class="docutils literal"><span class="pre">@{something}</span></tt> starts with 4 spaces, the entire thing to replace it will start every line with an additional 4 spaces. I think this can help in whitespace-sensitive languages by ensuring you don't accidentally change the indentation inside of a loop or something.</p><div class="code-block language-nim" id="helperfunctiontoreplacereferenceswithcontent"><header class="block-title"><a href="#helperfunctiontoreplacereferenceswithcontent">helper function to replace references with content</a></header><pre><code class="cb-content">proc replaceReferencesWithContent(m: RegexMatch2, s: string): string =
+<p>The references are replaced in such a way that it retains the leading spaces used for the reference in every line of the replacement. For example, if a reference <tt class="docutils literal"><span class="pre">@{something}</span></tt> starts with 4 spaces, the entire thing to replace it will start every line with an additional 4 spaces. I think this can help in whitespace-sensitive languages by ensuring you don't accidentally change the indentation inside of a loop or something.</p>
+<p>Originally, the spaces were part of the references regex. This produced the &quot;reference line only contains that and nothing else&quot; limitation. Now it's actually scanning <em>backwards</em> from the start of the ref match and getting it through there.</p><div class="code-block language-nim" id="helperfunctiontoreplacereferenceswithcontent"><header class="block-title"><a href="#helperfunctiontoreplacereferenceswithcontent">helper function to replace references with content</a></header><pre><code class="cb-content">proc replaceReferencesWithContent(m: RegexMatch2, s: string): string =
   let keyName = s[m.group(2)]
+
+  # escaped: drop one backslash, keep the rest as plain text
+  if s[m.group(0)].len &gt; 0:
+    return s[m.group(0)][1 .. ^1] &amp; s[m.group(1)]
 
   if codeBlkMap.hasKey keyName:
     let expanded = codeBlkMap[keyName].replace(codeBlockRefPtn, replaceReferencesWithContent)
     # indent each line with the same amount of spaces as
     # the indentation of the references
-    let initialNLAndSpaces = s[m.group(0)]
-    if (
-      let initialSpaces = initialNLAndSpaces.replace("\n", "")
-      initialSpaces.len &gt; 0
-    ):
+    let linePrefix = s[0 ..&lt; m.boundaries.a].rsplit('\n', 1)[^1]
+    let afterIndent = linePrefix.strip(trailing = false, chars = {' ', '\t'})
+    let initialSpaces = linePrefix[0 ..&lt; linePrefix.len - afterIndent.len]
+    if initialSpaces.len &gt; 0:
       var
-        paddedCodeLines = initialSpaces
+        paddedCodeLines = ""
         isInitialLine = true
-      for line in expanded.strip().splitLines():
+      for line in expanded.strip(leading = false).splitLines():
         if isInitialLine:
           paddedCodeLines &amp;= line &amp; "\n"
           isInitialLine = false
@@ -413,7 +417,7 @@ quit(0)</code></pre><footer class="used-by">Used by <a href="#mainprogram">main 
           paddedCodeLines &amp;= (if line.len &gt; 0: initialSpaces &amp; line else: line) &amp; '\n'
       paddedCodeLines.setLen(paddedCodeLines.len - 1) 
       return paddedCodeLines
-    return initialNLAndSpaces &amp; expanded
+    return expanded.strip(leading = false)
 
   stderr.writeLine "WARNING: key " &amp; keyName &amp; " not found!"
   return ""</code></pre><footer class="used-by">Used by <a href="#tanglefunction">tangle function</a> </footer></div><h4 id="saving-to-files">Saving to files</h4><p>NailIt will only save to files code blocks which start with a <tt class="docutils literal"><span class="pre">/</span></tt>. The <tt class="docutils literal"><span class="pre">/</span></tt> here means &quot;your current working directory or your specified user directory.&quot;</p><div class="code-block language-nim" id="savecodeblocktofiles"><header class="block-title"><a href="#savecodeblocktofiles">save code block to files</a></header><pre><code class="cb-content">for key in codeBlkMap.keys:
@@ -421,8 +425,7 @@ quit(0)</code></pre><footer class="used-by">Used by <a href="#mainprogram">main 
     let outFileName = [dest, key[1 ..^ 1]].join($os.DirSep)
     outFileName.parentDir.createDir()
     writeFile(outFileName, codeBlkMap[key]
-      .replace(codeBlockRefPtn, replaceReferencesWithContent)
-      .replace(codeBlockRefEscapePtn, "$1$2"))
+      .replace(codeBlockRefPtn, replaceReferencesWithContent))
     stderr.writeLine "INFO: wrote to file " &amp; outFileName.string</code></pre><footer class="used-by">Used by <a href="#tanglefunction">tangle function</a> </footer></div><h3 id="view-blocks">View Blocks</h3><p>This <tt class="docutils literal"><span class="pre">blocks</span></tt> command is really just a debugging tool. It answers the question of &quot;What does NailIt actually see when I give it my literate program?&quot;</p><div class="code-block language-nim" id="callblockscommand"><header class="block-title"><a href="#callblockscommand">call blocks command</a></header><pre><code class="cb-content">blocks.displayBlocks()</code></pre><footer class="used-by">Used by <a href="#mainprogram">main program</a> </footer></div><div class="code-block language-nim" id="blocksfunction"><header class="block-title"><a href="#blocksfunction">blocks function</a></header><pre><code class="cb-content">proc displayBlocks(blocks: seq[Block]) =
   var num = 1
   for b in blocks:

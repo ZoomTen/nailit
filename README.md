@@ -48,7 +48,7 @@ Literate programs consist of **code blocks** and **prose blocks**. This tool acc
 
 Code block names that start with a `/` will be interpreted as file output relative to the `destdir` specified when invoking `nailit tangle`.
 
-Inside a code block, you can refer to other code blocks like so: `@{Name of other code block}`. They **must** live in its own line, with optional indentation. Indenting these references will add indentation to the inserted code block when tangling it, so you must keep that in mind when using whitespace-sensitive languages.
+Inside a code block, you can refer to other code blocks like so: `@{Name of other code block}`. They can appear anywhere in a line. Indenting these references will add indentation to the inserted code block when tangling it, so you must keep that in mind when using whitespace-sensitive languages. To write a literal `@{` (e.g. in examples), put a backslash before it: `\@{`.
 
 **Prose blocks** are paragraphs and other stuff *around* the code blocks that explain what the code does and why it does. They are formatted as as Markdown… [Nim-flavored Markdown](https://nim-lang.org/docs/markdown_rst.html), at least. Because it uses Nim's own Markdown compiler, NailIt is relatively self-contained—you don't need an external tool for helping with the Markdown-to-HTML conversion, which is either a feature or a limitation depending on your point of view.
 
@@ -56,7 +56,6 @@ Inside a code block, you can refer to other code blocks like so: `@{Name of othe
 
 (or, what similar programs might do that NailIt doesn't do)
 
-* Code block references must live in its own line.
 * No support for multiple source files.
 * No support for creating multi-page output. Though, the single huge page *could* be made into one… if you print it to PDF through your browser :p
 * No support for appending to code blocks, only replacing them (will output a warning).
@@ -87,7 +86,7 @@ The body of the weaved output consists of HTML prose (not wrapped in anything…
       Here's a bit of code...
     </code>
     <code class="cb-reference">
-      <a href="#someothercode">@{Some other code}</a>
+      <a href="#someothercode">\@{Some other code}</a>
     </code>
     <code class="cb-content">
       Here's another bit of code...
@@ -195,14 +194,12 @@ proc getBlocks(filename: string): seq[Block] =
 While parsing, the program looks for these specific patterns:
 
 * `codeBlockPtn` scans for the start and end of code block *definitions*, in the 4 forms described earlier in this document.
-* `codeBlockRefPtn` scans for code block *references*, like `@{named block}`. It grabs leading spaces as well.
-* `codeBlockRefEscapePtn` is particularly useful for trying to escape `@{` for demonstration purposes: you do that by `\@{`.
+* `codeBlockRefPtn` scans for code block *references*, like `@{named block}`. It also grabs the escape character so it doesn't try to re-expand it when tangled.
 
 ```nim regex patterns
 const
   codeBlockPtn = re2"^```$|^```(\w+)$|^```(\w+)\s+(.+)$|^```\s+(.+)$"
-  codeBlockRefPtn = re2"(?m)^([ \t]*?)(@\{(.+?)\})"
-  codeBlockRefEscapePtn = re2"(?m)^([ \t]*?)\\(\\*@\{)"
+  codeBlockRefPtn = re2"(\\*)(@\{(.+?)\})"
 ```
 
 These ones are different—they apply to the HTML, not the markdown source. Since the [table of contents](#preparingthehtmloutput) are processed over the *weaved* output, it grabs the headings of every element that had been processed in order to turn them into list items.
@@ -376,8 +373,9 @@ for txblock in blocks:
     for m in txblock.content.findAll(codeBlockRefPtn):
       let keyName = txblock.content[m.captures[2]]
 
-      # skip empty names
-      if keyName.len < 1: continue
+      # skip empty names and escaped refs
+      if txblock.content[m.captures[0]].len > 0 or keyName.len < 1:
+        continue
 
       if reflist.hasKey keyName:
         reflist[keyName].inc txblock.name
@@ -436,15 +434,17 @@ txblock.content
   .replace("<", "&lt;")
   .replace(">", "&gt;")
   .replace(codeBlockRefPtn, nameAsLink)
-  .replace(codeBlockRefEscapePtn, "$1$2")
 ```
 
-The link-replacement is done by this helper function:
+The link-replacement is done by this helper function.
 
 ```nim helper function to transform names to links
 proc nameAsLink(m: RegexMatch2, s: string): string =
+  # remove the "escape" part of the "escaped ref"
+  if s[m.group(0)].len > 0:
+    return s[m.group(0)][1 .. ^1] & s[m.group(1)]
+  # then output the ref
   return
-    s[m.group(0)] &
     "</code><code class=\"cb-reference\"><a href=\"#" &
       s[m.group(2)].toHtmlId() &
     "\">" &
@@ -683,23 +683,28 @@ Then I'll go through the code block mappings again to replace the references wit
 
 The references are replaced in such a way that it retains the leading spaces used for the reference in every line of the replacement. For example, if a reference `@{something}` starts with 4 spaces, the entire thing to replace it will start every line with an additional 4 spaces. I think this can help in whitespace-sensitive languages by ensuring you don't accidentally change the indentation inside of a loop or something.
 
+Originally, the spaces were part of the references regex. This produced the "reference line only contains that and nothing else" limitation. Now it's actually scanning *backwards* from the start of the ref match and getting it through there.
+
 ```nim helper function to replace references with content
 proc replaceReferencesWithContent(m: RegexMatch2, s: string): string =
   let keyName = s[m.group(2)]
+
+  # escaped: drop one backslash, keep the rest as plain text
+  if s[m.group(0)].len > 0:
+    return s[m.group(0)][1 .. ^1] & s[m.group(1)]
 
   if codeBlkMap.hasKey keyName:
     let expanded = codeBlkMap[keyName].replace(codeBlockRefPtn, replaceReferencesWithContent)
     # indent each line with the same amount of spaces as
     # the indentation of the references
-    let initialNLAndSpaces = s[m.group(0)]
-    if (
-      let initialSpaces = initialNLAndSpaces.replace("\n", "")
-      initialSpaces.len > 0
-    ):
+    let linePrefix = s[0 ..< m.boundaries.a].rsplit('\n', 1)[^1]
+    let afterIndent = linePrefix.strip(trailing = false, chars = {' ', '\t'})
+    let initialSpaces = linePrefix[0 ..< linePrefix.len - afterIndent.len]
+    if initialSpaces.len > 0:
       var
-        paddedCodeLines = initialSpaces
+        paddedCodeLines = ""
         isInitialLine = true
-      for line in expanded.strip().splitLines():
+      for line in expanded.strip(leading = false).splitLines():
         if isInitialLine:
           paddedCodeLines &= line & "\n"
           isInitialLine = false
@@ -707,7 +712,7 @@ proc replaceReferencesWithContent(m: RegexMatch2, s: string): string =
           paddedCodeLines &= (if line.len > 0: initialSpaces & line else: line) & '\n'
       paddedCodeLines.setLen(paddedCodeLines.len - 1) 
       return paddedCodeLines
-    return initialNLAndSpaces & expanded
+    return expanded.strip(leading = false)
 
   stderr.writeLine "WARNING: key " & keyName & " not found!"
   return ""
@@ -723,8 +728,7 @@ for key in codeBlkMap.keys:
     let outFileName = [dest, key[1 ..^ 1]].join($os.DirSep)
     outFileName.parentDir.createDir()
     writeFile(outFileName, codeBlkMap[key]
-      .replace(codeBlockRefPtn, replaceReferencesWithContent)
-      .replace(codeBlockRefEscapePtn, "$1$2"))
+      .replace(codeBlockRefPtn, replaceReferencesWithContent))
     stderr.writeLine "INFO: wrote to file " & outFileName.string
 ```
 

@@ -17,8 +17,7 @@ type
       discard
 const
   codeBlockPtn = re2"^```$|^```(\w+)$|^```(\w+)\s+(.+)$|^```\s+(.+)$"
-  codeBlockRefPtn = re2"(?m)^([ \t]*?)(@\{(.+?)\})"
-  codeBlockRefEscapePtn = re2"(?m)^([ \t]*?)\\(\\*@\{)"
+  codeBlockRefPtn = re2"(\\*)(@\{(.+?)\})"
 
 const
   tocEntryPtn = re2"""<h([1-6]) id="([^"]*)">(.*?)</h[1-6]>"""
@@ -122,8 +121,9 @@ proc weave(blocks: seq[Block]): string =
       for m in txblock.content.findAll(codeBlockRefPtn):
         let keyName = txblock.content[m.captures[2]]
 
-        # skip empty names
-        if keyName.len < 1: continue
+        # skip empty names and escaped refs
+        if txblock.content[m.captures[0]].len > 0 or keyName.len < 1:
+          continue
 
         if reflist.hasKey keyName:
           reflist[keyName].inc txblock.name
@@ -132,8 +132,11 @@ proc weave(blocks: seq[Block]): string =
     of Prose:
       discard
   proc nameAsLink(m: RegexMatch2, s: string): string =
+    # remove the "escape" part of the "escaped ref"
+    if s[m.group(0)].len > 0:
+      return s[m.group(0)][1 .. ^1] & s[m.group(1)]
+    # then output the ref
     return
-      s[m.group(0)] &
       "</code><code class=\"cb-reference\"><a href=\"#" &
         s[m.group(2)].toHtmlId() &
       "\">" &
@@ -150,7 +153,6 @@ proc weave(blocks: seq[Block]): string =
           .replace("<", "&lt;")
           .replace(">", "&gt;")
           .replace(codeBlockRefPtn, nameAsLink)
-          .replace(codeBlockRefEscapePtn, "$1$2")
 
       let normName = txblock.name.toHtmlId()
 
@@ -211,19 +213,22 @@ proc tangle(blocks: seq[Block], dest: string) =
   proc replaceReferencesWithContent(m: RegexMatch2, s: string): string =
     let keyName = s[m.group(2)]
 
+    # escaped: drop one backslash, keep the rest as plain text
+    if s[m.group(0)].len > 0:
+      return s[m.group(0)][1 .. ^1] & s[m.group(1)]
+
     if codeBlkMap.hasKey keyName:
       let expanded = codeBlkMap[keyName].replace(codeBlockRefPtn, replaceReferencesWithContent)
       # indent each line with the same amount of spaces as
       # the indentation of the references
-      let initialNLAndSpaces = s[m.group(0)]
-      if (
-        let initialSpaces = initialNLAndSpaces.replace("\n", "")
-        initialSpaces.len > 0
-      ):
+      let linePrefix = s[0 ..< m.boundaries.a].rsplit('\n', 1)[^1]
+      let afterIndent = linePrefix.strip(trailing = false, chars = {' ', '\t'})
+      let initialSpaces = linePrefix[0 ..< linePrefix.len - afterIndent.len]
+      if initialSpaces.len > 0:
         var
-          paddedCodeLines = initialSpaces
+          paddedCodeLines = ""
           isInitialLine = true
-        for line in expanded.strip().splitLines():
+        for line in expanded.strip(leading = false).splitLines():
           if isInitialLine:
             paddedCodeLines &= line & "\n"
             isInitialLine = false
@@ -231,7 +236,7 @@ proc tangle(blocks: seq[Block], dest: string) =
             paddedCodeLines &= (if line.len > 0: initialSpaces & line else: line) & '\n'
         paddedCodeLines.setLen(paddedCodeLines.len - 1) 
         return paddedCodeLines
-      return initialNLAndSpaces & expanded
+      return expanded.strip(leading = false)
 
     stderr.writeLine "WARNING: key " & keyName & " not found!"
     return ""
@@ -250,8 +255,7 @@ proc tangle(blocks: seq[Block], dest: string) =
       let outFileName = [dest, key[1 ..^ 1]].join($os.DirSep)
       outFileName.parentDir.createDir()
       writeFile(outFileName, codeBlkMap[key]
-        .replace(codeBlockRefPtn, replaceReferencesWithContent)
-        .replace(codeBlockRefEscapePtn, "$1$2"))
+        .replace(codeBlockRefPtn, replaceReferencesWithContent))
       stderr.writeLine "INFO: wrote to file " & outFileName.string
 
 proc toToc(weaved: string): string =
